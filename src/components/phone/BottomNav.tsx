@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
+import Link from "next/link";
+
 /**
  * Bottom tab bar ("Navigator" in Figma), shared across app screens.
  * Pinned to the bottom of the device viewport, outside the scroll area.
@@ -26,8 +28,8 @@ export default function BottomNav() {
         홈
       </p>
 
-      <button
-        type="button"
+      <Link
+        href="/movie-select"
         className="absolute left-[168.62px] top-[3.59px] block size-[51.916px] cursor-pointer"
         data-node-id="10:173"
         data-name="바로예매"
@@ -37,11 +39,11 @@ export default function BottomNav() {
           className="absolute inset-0 block size-full max-w-none"
           src="/assets/home/ellipse7.svg"
         />
-      </button>
-      <div className="absolute left-[194.58px] top-[13.05px] -translate-x-1/2 whitespace-nowrap text-center text-[14.351px] font-bold leading-[16.039px] text-white">
-        <p className="mb-0">바로</p>
-        <p>예매</p>
-      </div>
+        <div className="absolute left-1/2 top-[9.46px] -translate-x-1/2 whitespace-nowrap text-center text-[14.351px] font-bold leading-[16.039px] text-white">
+          <p className="mb-0">바로</p>
+          <p>예매</p>
+        </div>
+      </Link>
 
       <div className="absolute left-[309.38px] top-[21.95px] h-[14.35px] w-[16.88px]">
         <img
