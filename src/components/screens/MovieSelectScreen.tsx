@@ -5,7 +5,7 @@ import SunBadge from "@/components/phone/SunBadge";
 
 const asset = (name: string) => `/assets/movie-select/${name}.svg`;
 
-type Showtime = {
+export type Showtime = {
   time: string;
   end: string;
   available: number;
@@ -13,13 +13,13 @@ type Showtime = {
   morning?: boolean;
 };
 
-type Auditorium = {
+export type Auditorium = {
   name: string;
   format: string;
   showtimes: Showtime[];
 };
 
-type Theater = {
+export type Theater = {
   name: string;
   expanded: boolean;
   auditoriums?: Auditorium[];
@@ -106,10 +106,11 @@ function PosterChip({ label, from, to, selected }: { label: string; from: string
   );
 }
 
-function TimeSlotCard({ slot }: { slot: Showtime }) {
+function TimeSlotCard({ slot, onSelect }: { slot: Showtime; onSelect?: (slot: Showtime) => void }) {
   return (
     <button
       type="button"
+      onClick={() => onSelect?.(slot)}
       className="flex h-[71.331px] w-[81.883px] shrink-0 flex-col items-center rounded-[4.221px] border-[0.844px] border-solid border-[#d5d5d8] bg-white pt-[12px]"
       data-name={`Time ${slot.time}`}
     >
@@ -129,7 +130,13 @@ function TimeSlotCard({ slot }: { slot: Showtime }) {
   );
 }
 
-function AuditoriumRow({ auditorium }: { auditorium: Auditorium }) {
+function AuditoriumRow({
+  auditorium,
+  onSelectShowtime,
+}: {
+  auditorium: Auditorium;
+  onSelectShowtime?: (auditorium: Auditorium, slot: Showtime) => void;
+}) {
   return (
     <div className="mt-[20px] px-[18.15px]">
       <div className="flex items-baseline justify-between">
@@ -138,14 +145,20 @@ function AuditoriumRow({ auditorium }: { auditorium: Auditorium }) {
       </div>
       <div className="mt-[8px] flex flex-wrap gap-x-[8.6px] gap-y-[8.87px]">
         {auditorium.showtimes.map((slot) => (
-          <TimeSlotCard key={slot.time} slot={slot} />
+          <TimeSlotCard key={slot.time} slot={slot} onSelect={(s) => onSelectShowtime?.(auditorium, s)} />
         ))}
       </div>
     </div>
   );
 }
 
-function TheaterSection({ theater }: { theater: Theater }) {
+function TheaterSection({
+  theater,
+  onSelectShowtime,
+}: {
+  theater: Theater;
+  onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime) => void;
+}) {
   return (
     <div>
       <div className="flex items-center justify-between px-[18.15px] pt-[19px]">
@@ -168,7 +181,11 @@ function TheaterSection({ theater }: { theater: Theater }) {
       </div>
       {theater.expanded
         ? theater.auditoriums?.map((auditorium) => (
-            <AuditoriumRow key={auditorium.name} auditorium={auditorium} />
+            <AuditoriumRow
+              key={auditorium.name}
+              auditorium={auditorium}
+              onSelectShowtime={(a, s) => onSelectShowtime?.(theater, a, s)}
+            />
           ))
         : null}
       <div className="mt-[20px] h-[8.019px] w-full bg-[#f4f4f6]" />
@@ -183,7 +200,11 @@ function TheaterSection({ theater }: { theater: Theater }) {
  * instead of literal absolute positions, while one-off decorative pieces
  * keep the Figma pixel values.
  */
-export default function MovieSelectScreen() {
+export default function MovieSelectScreen({
+  onSelectShowtime,
+}: {
+  onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime) => void;
+}) {
   return (
     <div className="relative min-h-full w-[390px] bg-white pb-[24px]" data-node-id="9:2" data-name="Screen 2 - 영화별 예매">
       {/* Header */}
@@ -276,7 +297,7 @@ export default function MovieSelectScreen() {
       {/* Theater sections */}
       <div className="mt-[20px]">
         {THEATERS.map((theater) => (
-          <TheaterSection key={theater.name} theater={theater} />
+          <TheaterSection key={theater.name} theater={theater} onSelectShowtime={onSelectShowtime} />
         ))}
       </div>
     </div>

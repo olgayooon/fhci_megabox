@@ -10,10 +10,13 @@ const PHONE_HEIGHT = 844;
 export default function PhoneFrame({
   children,
   footer,
+  overlay,
 }: {
   children: ReactNode;
   /** Rendered as a fixed overlay pinned to the bottom of the device, outside the scroll area (e.g. tab bar). */
   footer?: ReactNode;
+  /** Rendered covering the full device viewport, above everything else (e.g. a dim + bottom sheet). */
+  overlay?: ReactNode;
 }) {
   return (
     <div className="flex min-h-dvh w-full items-center justify-center bg-zinc-100 py-8">
@@ -27,6 +30,7 @@ export default function PhoneFrame({
         {footer ? (
           <div className="absolute inset-x-0 bottom-0">{footer}</div>
         ) : null}
+        {overlay ? <div className="absolute inset-0">{overlay}</div> : null}
       </div>
     </div>
   );
