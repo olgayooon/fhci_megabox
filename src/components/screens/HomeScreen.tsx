@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
+import StatusBar from "@/components/phone/StatusBar";
+
 const asset = (name: string) => `/assets/home/${name}.svg`;
 
 /**
@@ -17,39 +19,7 @@ export default function HomeScreen() {
       data-node-id="10:2"
       data-name="Screen 1 - 홈"
     >
-      {/* Status bar */}
-      <div className="absolute left-0 top-0 h-[47px] w-[390px]" data-node-id="10:3" data-name="Status Bar">
-        <p className="absolute left-[43.47px] top-[15.67px] whitespace-nowrap text-[17.727px] font-bold text-black">
-          11:33
-        </p>
-        <div className="absolute left-[285.32px] top-[26.59px] h-[5.909px] w-[4.221px] rounded-[0.844px] bg-black" />
-        <div className="absolute left-[291.66px] top-[23.21px] h-[9.286px] w-[4.221px] rounded-[0.844px] bg-black" />
-        <div className="absolute left-[297.99px] top-[19.84px] h-[12.662px] w-[4.221px] rounded-[0.844px] bg-black/30" />
-        <div className="absolute left-[304.32px] top-[16.46px] h-[16.039px] w-[4.221px] rounded-[0.844px] bg-black/30" />
-        <div className="absolute left-[317.79px] top-[28.7px] h-[1.24px] w-[5.97px]">
-          <div className="absolute inset-[-85.1%_-17.68%]">
-            <img alt="" className="block size-full max-w-none" src={asset("vector")} />
-          </div>
-        </div>
-        <div className="absolute left-[315.11px] top-[24.9px] h-[2.35px] w-[11.34px]">
-          <div className="absolute inset-[-44.9%_-9.31%]">
-            <img alt="" className="block size-full max-w-none" src={asset("vector1")} />
-          </div>
-        </div>
-        <div className="absolute left-[312.42px] top-[21.1px] h-[3.46px] w-[16.71px]">
-          <div className="absolute inset-[-30.5%_-6.31%]">
-            <img alt="" className="block size-full max-w-none" src={asset("vector2")} />
-          </div>
-        </div>
-        <div className="absolute left-[318.88px] top-[30.18px] size-[3.799px]">
-          <img alt="" className="absolute inset-0 block size-full" src={asset("ellipse")} />
-        </div>
-        <div className="absolute left-[336.4px] top-[19.42px] h-[13.506px] w-[25.325px] rounded-[5.909px] bg-[#34c759]" />
-        <p className="absolute left-[349.06px] top-[19.17px] -translate-x-1/2 whitespace-nowrap text-center text-[11.818px] font-bold text-black">
-          25
-        </p>
-        <div className="absolute left-[362.99px] top-[23.21px] h-[5.909px] w-[1.688px] rounded-[0.844px] bg-[#9a9a9a]" />
-      </div>
+      <StatusBar time="11:33" />
 
       {/* MEGABOX logo */}
       <div className="absolute left-[30.81px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
