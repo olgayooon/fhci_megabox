@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 
-import StatusBar from "@/components/phone/StatusBar";
+import AppHeader from "@/components/phone/AppHeader";
 
 const asset = (name: string) => `/assets/home/${name}.svg`;
 
@@ -19,82 +19,7 @@ export default function HomeScreen() {
       data-node-id="10:2"
       data-name="Screen 1 - 홈"
     >
-      <StatusBar time="11:33" />
-
-      {/* MEGABOX logo */}
-      <div className="absolute left-[30.81px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[38.41px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">M</p>
-      <div className="absolute left-[47.99px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[55.59px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">E</p>
-      <div className="absolute left-[65.17px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[72.77px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">G</p>
-      <div className="absolute left-[82.35px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[89.94px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">A</p>
-      <div className="absolute left-[99.53px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[107.12px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">B</p>
-      <div className="absolute left-[116.7px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[124.3px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">O</p>
-      <div className="absolute left-[133.88px] top-[63.31px] h-[23.214px] w-[15.195px] rounded-[2.11px] border-[0.844px] border-solid border-[#b9a4f2] bg-[#5a12d4]" />
-      <p className="absolute left-[141.48px] top-[65.13px] -translate-x-1/2 whitespace-nowrap text-center text-[16.883px] font-bold text-white">X</p>
-
-      <div className="absolute left-[9.71px] top-[73.02px] size-[14.351px]">
-        <div className="absolute inset-[0_6.7%]">
-          <img alt="" className="block size-full max-w-none" src={asset("star")} />
-        </div>
-      </div>
-      <div className="absolute left-[152.79px] top-[81.46px] size-[16.883px]">
-        <div className="absolute inset-[0_6.7%]">
-          <img alt="" className="block size-full max-w-none" src={asset("star1")} />
-        </div>
-      </div>
-      <div className="absolute left-[148.99px] top-[57.82px] size-[9.286px]">
-        <div className="absolute inset-[0_6.7%]">
-          <img alt="" className="block size-full max-w-none" src={asset("star2")} />
-        </div>
-      </div>
-
-      {/* Ticket icon (menu) */}
-      <div className="absolute left-[306.43px] top-[66.69px] h-[16.883px] w-[23.636px] rounded-[2.532px] border-[1.435px] border-solid border-[#111]" />
-      <div className="absolute left-[314.03px] top-[72.6px] h-[5.06px] w-0">
-        <div className="absolute inset-[-12.51%_-0.63px]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector3")} />
-        </div>
-      </div>
-      <div className="absolute left-[318.67px] top-[72.6px] h-[5.06px] w-0">
-        <div className="absolute inset-[-12.51%_-0.63px]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector3")} />
-        </div>
-      </div>
-      <div className="absolute left-[323.31px] top-[72.6px] h-[5.06px] w-0">
-        <div className="absolute inset-[-12.51%_-0.63px]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector3")} />
-        </div>
-      </div>
-      <div className="absolute left-[349.48px] top-[67.53px] h-0 w-[21.1px]">
-        <div className="absolute inset-[-0.72px_-3.4%]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector4")} />
-        </div>
-      </div>
-      <div className="absolute left-[349.48px] top-[74.71px] h-0 w-[21.1px]">
-        <div className="absolute inset-[-0.72px_-3.4%]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector4")} />
-        </div>
-      </div>
-      <div className="absolute left-[349.48px] top-[82.31px] h-0 w-[21.1px]">
-        <div className="absolute inset-[-0.72px_-3.4%]">
-          <img alt="" className="block size-full max-w-none" src={asset("vector4")} />
-        </div>
-      </div>
-      <div className="absolute left-[370.58px] top-[59.51px] size-[5.065px]">
-        <img alt="" className="absolute inset-0 block size-full" src={asset("ellipse1")} />
-      </div>
-
-      {/* Top nav tabs */}
-      <p className="absolute left-[26.17px] top-[115.01px] whitespace-nowrap text-[16.039px] font-bold text-[#111]" data-node-id="10:41">홈</p>
-      <p className="absolute left-[68.38px] top-[115.01px] whitespace-nowrap text-[16.039px] font-medium text-[#8e8e93]" data-node-id="10:42">이벤트</p>
-      <p className="absolute left-[133.38px] top-[115.01px] whitespace-nowrap text-[16.039px] font-medium text-[#8e8e93]" data-node-id="10:43">스토어</p>
-      <p className="absolute left-[198.38px] top-[115.01px] whitespace-nowrap text-[16.039px] font-medium text-[#8e8e93]" data-node-id="10:44">김*윤님의선호극장</p>
-      <div className="absolute left-0 top-[146.88px] h-[0.844px] w-[390px] bg-[#e6e6e9]" />
+      <AppHeader active="home" />
 
       {/* AD banner */}
       <div className="absolute left-0 top-[148.15px] h-[162.5px] w-[390px] bg-gradient-to-b from-[#0a3f94] to-[#1f7acb]" data-node-id="10:46" data-name="AD banner" />

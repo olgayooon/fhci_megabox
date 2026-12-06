@@ -1,0 +1,674 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+
+import { useState } from "react";
+
+import StatusBar from "@/components/phone/StatusBar";
+
+const asset = (name: string) => `/assets/payment/${name}.svg`;
+const star = "/assets/movie-select/star.svg";
+
+const PRICE_PER_SEAT = 10000;
+
+type DiscountOption = { id: string; label: string };
+
+const DISCOUNT_OPTIONS: DiscountOption[] = [
+  { id: "coupon", label: "할인쿠폰" },
+  { id: "vip", label: "VIP 영화쿠폰" },
+  { id: "ticket", label: "메가박스 관람권" },
+  { id: "store", label: "스토어 교환권" },
+  { id: "mobile", label: "모바일 관람권" },
+  { id: "phace", label: "페이즈 금액권" },
+  { id: "family", label: "중앙패밀리" },
+];
+
+type PaymentMethodId = "joongang" | "card" | "transfer" | "easy" | "other" | "naverpay";
+
+type EasyPayProvider = "npay" | "kakaopay" | "kbpay";
+
+const EASY_PAY_PROVIDERS: EasyPayProvider[] = ["npay", "kakaopay", "kbpay"];
+
+const EASY_PAY_LABELS: Record<EasyPayProvider, string> = {
+  npay: "네이버페이",
+  kakaopay: "카카오페이",
+  kbpay: "KB페이",
+};
+
+const EASY_PAY_ACCENT: Record<EasyPayProvider, string> = {
+  npay: "#03db5d",
+  kakaopay: "#ffe812",
+  kbpay: "#ffc20e",
+};
+
+/** The small colored logo mark for an 간편결제 provider (Figma nodes 11:288-297). */
+function PayMark({ provider }: { provider: EasyPayProvider }) {
+  if (provider === "npay") {
+    return (
+      <span className="flex h-[19.416px] w-[52.338px] items-center rounded-full bg-[#03db5d] pl-[6px]">
+        <span className="flex size-[15.195px] items-center justify-center rounded-full bg-white text-[9.286px] font-bold text-[#03db5d]">
+          N
+        </span>
+      </span>
+    );
+  }
+  if (provider === "kakaopay") {
+    return (
+      <span className="flex h-[19.416px] w-[48.117px] items-center rounded-full bg-[#ffe812] pl-[9px]">
+        <span className="size-[12.662px] rounded-full bg-[#111]" />
+      </span>
+    );
+  }
+  return (
+    <span className="flex size-[16.883px] items-center justify-center rounded-[3.377px] bg-[#ffc20e] text-[6.753px] font-bold text-[#111]">
+      KB
+    </span>
+  );
+}
+
+/** Logo mark + "pay"/"KB Pay" label, as used in the 간편결제 선택 sheet and the provider confirmation screen. */
+function PayBrand({ provider, labelClassName }: { provider: EasyPayProvider; labelClassName?: string }) {
+  return (
+    <span className="inline-flex items-center gap-[10px]">
+      <PayMark provider={provider} />
+      <span className={`whitespace-nowrap font-bold text-[#111] ${labelClassName ?? "text-[15.195px]"}`}>
+        {provider === "kbpay" ? "KB Pay" : "pay"}
+      </span>
+    </span>
+  );
+}
+
+function Toggle({ checked }: { checked: boolean }) {
+  return (
+    <div className="relative size-[17.727px] shrink-0">
+      <img alt="" className="absolute inset-0 block size-full" src={asset("toggle-off")} />
+      {checked ? (
+        <img
+          alt=""
+          className="absolute"
+          style={{ left: "29%", top: "32%", width: "43%", height: "33%" }}
+          src={asset("toggle-check")}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function TermRow({ label, onViewClick }: { label: string; onViewClick?: () => void }) {
+  return (
+    <div className="flex items-center justify-between border-b-[0.844px] border-solid border-[#e5e5e8] py-[12px]">
+      <p className="whitespace-nowrap text-[13.084px] text-[#111]">{label}</p>
+      <button type="button" onClick={onViewClick} className="whitespace-nowrap text-[11.818px] text-[#8a8a8f]">
+        내용보기
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Screen 4-3 — 간편결제 결제 (Figma node 11:445, "네이버페이 결제"; themed here
+ * for whichever provider was chosen in the 간편결제 선택 시트, not just Naver).
+ * Reached by confirming the 결제대행 서비스 약관 동의 alert while 간편결제 is
+ * the selected method; "뒤로가기"/"닫기" return to the regular payment form.
+ */
+function EasyPayConfirmScreen({
+  provider,
+  movieTitle,
+  price,
+  onBack,
+  onConfirm,
+}: {
+  provider: EasyPayProvider;
+  movieTitle: string;
+  price: number;
+  onBack?: () => void;
+  onConfirm?: () => void;
+}) {
+  const accent = EASY_PAY_ACCENT[provider];
+  const [pointUsed, setPointUsed] = useState(false);
+
+  return (
+    <div className="relative min-h-dvh w-[390px] bg-[#f4f5f7] pb-[210px]" data-name="Screen 4-3 - 간편결제 결제">
+      <div className="relative h-[102.987px] w-[390px] bg-white">
+        <StatusBar time="11:29" />
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="뒤로가기"
+          className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]"
+        >
+          <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
+            <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[16.883px] text-[#111]">
+          결제하기
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between px-[19.84px] pt-[17px]">
+        <PayBrand provider={provider} labelClassName="text-[19.416px]" />
+        <div className="flex items-center gap-[10px]">
+          <span className="whitespace-nowrap text-[12.24px] font-medium text-[#444]">crus*******</span>
+          <svg width="12" height="7" viewBox="0 0 12 7" fill="none">
+            <path d="M1 1l5 5 5-5" stroke="#444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <button type="button" onClick={onBack} aria-label="닫기" className="size-[16.883px]">
+            <svg viewBox="0 0 17 17" fill="none" className="h-full w-full">
+              <path d="M3 3l11 11M14 3 3 14" stroke="#111" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-[40px] text-center text-[15.195px] text-[#444]">{movieTitle}</p>
+      <p className="mt-[8px] text-center text-[26.169px] font-bold text-[#111]">{price.toLocaleString("ko-KR")}원</p>
+
+      <div className="mx-[19.84px] mt-[32px] flex h-[61.623px] items-center justify-between rounded-[11.818px] bg-white px-[14px] shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]">
+        <div className="flex items-center gap-[8px]">
+          <PayMark provider={provider} />
+          <span className="whitespace-nowrap text-[15.195px] font-bold text-[#111]">포인트</span>
+        </div>
+        <div className="flex items-center gap-[10px]">
+          <span className="whitespace-nowrap text-[13.506px] text-[#9a9a9f]">사용 가능 180원</span>
+          <button
+            type="button"
+            onClick={() => setPointUsed((v) => !v)}
+            style={{ backgroundColor: accent }}
+            className="flex h-[35.455px] items-center justify-center rounded-[5.909px] px-[14px] text-[15.195px] font-bold text-[#111]"
+          >
+            {pointUsed ? "사용취소" : "사용"}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-[24px] flex gap-[10px] overflow-x-auto px-[19.84px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          className="relative h-[162.078px] w-[249.448px] shrink-0 overflow-hidden rounded-[16.883px]"
+          style={{ backgroundImage: `linear-gradient(140deg, ${accent}, ${accent}cc)` }}
+        >
+          <span className="absolute left-[16px] top-[16px] whitespace-nowrap text-[16.883px] font-bold text-[#111]">
+            머니 충전결제
+          </span>
+          <span className="absolute right-[14px] top-[14px] flex h-[23.636px] items-center justify-center whitespace-nowrap rounded-full bg-[#111] px-[10px] text-[11.818px] font-bold text-white">
+            최대 1.7% 적립
+          </span>
+          <div className="absolute bottom-[14px] left-[16px] flex items-baseline gap-[8px]">
+            <span className="whitespace-nowrap text-[13.506px] text-[#111]">보유</span>
+            <span className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">38,917원</span>
+          </div>
+        </div>
+        <div className="relative flex h-[162.078px] w-[84.416px] shrink-0 items-end rounded-[16.883px] bg-[#111] p-[12px]">
+          <span className="whitespace-nowrap text-[12.662px] text-[#cfcfd3]">토스</span>
+        </div>
+      </div>
+
+      <div className="mx-[19.84px] mt-[20px] flex items-center justify-between">
+        <span className="flex items-center gap-[8px] whitespace-nowrap text-[13.084px] text-[#333]">
+          <span className="flex h-[18.149px] items-center justify-center rounded-full border-[0.844px] border-solid border-[#bebec3] px-[8px] text-[9.286px] text-[#666]">
+            혜택
+          </span>
+          할부/무이자 혜택 안내
+        </span>
+        <span className="whitespace-nowrap text-[13.084px] text-[#888]">자세히</span>
+      </div>
+
+      {/* Bottom sheet */}
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[390px] rounded-t-[21.104px] bg-white px-[19.84px] pb-[28px] pt-[16px] shadow-[0px_-1px_4px_0px_rgba(0,0,0,0.08)]">
+        <p className="text-center text-[14.351px] font-bold text-[#111]">
+          머니 결제로 <span style={{ color: accent === "#ffe812" ? "#3a1d1d" : accent }}>최대 170원</span> 받아요!
+        </p>
+        <button
+          type="button"
+          onClick={onConfirm}
+          style={{ backgroundColor: accent }}
+          className="mt-[14px] flex h-[51.916px] w-full items-center justify-center rounded-[7.597px] text-[16.883px] font-bold text-[#111]"
+        >
+          동의하고 결제하기
+        </button>
+        <p className="mt-[10px] text-center text-[11.818px] text-[#8a8a8f]">
+          결제 내용 확인 및 개인정보 제공에 동의합니다 <span className="text-[#222] underline">상세보기</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Screen 4 — 결제 (Figma node 11:2). The three sibling variants (간편결제
+ * 바텀시트 11:141, 약관 동의 팝업 11:298, 네이버페이 결제 11:445) are modeled as
+ * interactive state on this one screen: payment-method selection and the
+ * terms-agreement toggles, rather than separate static screens.
+ */
+export default function PaymentScreen({
+  userName = "김*윤",
+  movieTitle = "어벤져스: 둠스데이",
+  showtimeLabel = "2026.12.16 (수) 08:30 ~ 11:10",
+  theaterLabel = "수원/컴포트 1관(프리미어시네마EX)·2D(자막)",
+  seatCountLabel = "성인 1",
+  seatCount = 1,
+  onBack,
+  onConfirm,
+}: {
+  userName?: string;
+  movieTitle?: string;
+  showtimeLabel?: string;
+  theaterLabel?: string;
+  seatCountLabel?: string;
+  seatCount?: number;
+  onBack?: () => void;
+  onConfirm?: () => void;
+}) {
+  const [discountTab, setDiscountTab] = useState<"coupon" | "point">("coupon");
+  const [selectedDiscount, setSelectedDiscount] = useState<string | null>(null);
+  const [autoApplyCoupon, setAutoApplyCoupon] = useState(false);
+  const [method, setMethod] = useState<PaymentMethodId>("easy");
+  const [easyPayProvider, setEasyPayProvider] = useState<EasyPayProvider>("npay");
+  const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
+  const [agreeRequired, setAgreeRequired] = useState(true);
+  const [agreeRefundPolicy, setAgreeRefundPolicy] = useState(false);
+  const [showTermsAlert, setShowTermsAlert] = useState(false);
+  const [step, setStep] = useState<"form" | "provider">("form");
+
+  const price = seatCount * PRICE_PER_SEAT;
+  const canPay = agreeRequired;
+
+  if (step === "provider") {
+    return (
+      <EasyPayConfirmScreen
+        provider={easyPayProvider}
+        movieTitle={movieTitle}
+        price={price}
+        onBack={() => setStep("form")}
+        onConfirm={onConfirm}
+      />
+    );
+  }
+
+  const methodCardClass = (id: PaymentMethodId, selected: boolean) =>
+    `relative flex h-[43.474px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid text-[15.195px] ${
+      selected ? "border-[1.477px] border-[#6519dc] text-[#6519dc]" : "border-[#d3d3d8] text-[#666]"
+    }`;
+
+  return (
+    <div className="relative flex min-h-full w-[390px] flex-col bg-white" data-node-id="11:2" data-name="Screen 4 - 결제">
+      {/* Header */}
+      <div className="relative h-[102.987px] w-[390px] shrink-0 bg-white">
+        <StatusBar time="11:29" />
+        <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]">
+          <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
+            <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[16.883px] text-[#111]">
+          결제하기
+        </p>
+      </div>
+
+      <div className="flex-1 pb-[75px]">
+        {/* 예매정보 */}
+        <div className="px-[18.15px] pt-[17px]">
+          <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">{userName}님의 예매정보</p>
+          <div className="mt-[14px] flex gap-[12px]">
+            <div className="relative h-[114.805px] w-[79.773px] shrink-0 rounded-[3.377px] bg-gradient-to-b from-[#2c5a38] to-[#0b1a10]">
+              <p className="absolute left-1/2 top-[88px] -translate-x-1/2 whitespace-nowrap text-[10.974px] font-bold text-[rgba(255,255,255,0.85)]">
+                어벤져스
+              </p>
+              <div className="absolute left-[2.95px] top-[99.2px] flex h-[10.552px] w-[10.974px] items-center justify-center rounded-[1.266px] bg-[#f2a81d]">
+                <span className="text-[7.175px] font-bold text-white">12</span>
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 pt-[2px]">
+              <p className="whitespace-nowrap text-[15.195px] font-bold text-[#111]">{movieTitle}</p>
+              <p className="mt-[5px] whitespace-nowrap text-[12.24px] text-[#8a8a8f]">{showtimeLabel}</p>
+              <p className="mt-[2px] whitespace-nowrap text-[12.24px] text-[#8a8a8f]">{theaterLabel}</p>
+              <p className="mt-[10px] whitespace-nowrap text-[14.351px] text-[#111]">{seatCountLabel}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-[20px] h-[7.597px] w-full bg-[#f4f4f6]" />
+
+        {/* 할인적용 */}
+        <div className="px-[18.15px] pt-[20px]">
+          <div className="flex items-baseline justify-between">
+            <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">할인적용</p>
+            <span className="whitespace-nowrap text-[11.818px] text-[#8a8a8f]">할인 수단을 선택하세요!</span>
+          </div>
+
+          <div className="relative mt-[20px] flex h-[51.494px] items-center rounded-[5.909px] bg-[#f1f1f4] p-[3.5px]">
+            <button
+              type="button"
+              onClick={() => setDiscountTab("coupon")}
+              className={`flex h-[44.318px] w-1/2 items-center justify-center rounded-[5.065px] text-[15.195px] transition-colors ${
+                discountTab === "coupon" ? "bg-white font-bold text-[#111] shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]" : "text-[#666]"
+              }`}
+            >
+              쿠폰/관람권/기타
+            </button>
+            <button
+              type="button"
+              onClick={() => setDiscountTab("point")}
+              className={`flex h-[44.318px] w-1/2 items-center justify-center rounded-[5.065px] text-[15.195px] transition-colors ${
+                discountTab === "point" ? "bg-white font-bold text-[#111] shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]" : "text-[#666]"
+              }`}
+            >
+              포인트
+            </button>
+          </div>
+
+          {discountTab === "coupon" ? (
+            <div className="mt-[18px] grid grid-cols-2 gap-x-[8.3px] gap-y-[8.3px]">
+              {DISCOUNT_OPTIONS.map((opt) => {
+                const selected = selectedDiscount === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSelectedDiscount(selected ? null : opt.id)}
+                    className={`flex h-[43.474px] items-center gap-[7px] rounded-[3.377px] border-[0.844px] border-solid bg-white pl-[11px] text-[14.351px] ${
+                      selected ? "border-[1.477px] border-[#6519dc] text-[#6519dc]" : "border-[#d3d3d8] text-[#666]"
+                    }`}
+                  >
+                    <img alt="" className="size-[18.571px]" src={star} />
+                    <span className="whitespace-nowrap">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-[18px] flex h-[43.474px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#d3d3d8] text-[14.351px] text-[#666]">
+              보유 포인트 0P
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setAutoApplyCoupon((v) => !v)}
+            className="mt-[14px] flex w-full items-center justify-between"
+          >
+            <span className="flex items-center gap-[8px]">
+              <Toggle checked={autoApplyCoupon} />
+              <span className="whitespace-nowrap text-[14.351px] text-[#111]">할인 쿠폰 자동 적용</span>
+            </span>
+            <span className="whitespace-nowrap text-[11.818px] text-[#b0b0b5]">적용 쿠폰 확인</span>
+          </button>
+
+          <p className="mt-[18px] text-[11.373px] leading-[17.727px] text-[#8a8a8f]">
+            기프트콘, 기프티쇼, 아이넘버, 도넛북, 스마트콘, 스마일콘, G마켓 예매권은
+            <br />
+            [모바일관람권]에서 사용하실 수 있습니다.
+          </p>
+        </div>
+
+        <div className="mt-[18px] h-[8.019px] w-full bg-[#f4f4f6]" />
+
+        {/* 메가박스 기프트카드 */}
+        <div className="flex items-center justify-between px-[18.15px] pt-[22px]">
+          <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">메가박스 기프트카드</p>
+          <button
+            type="button"
+            className="flex h-[29.545px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#bebec3] px-[10px]"
+          >
+            <span className="whitespace-nowrap text-[12.24px] text-[#666]">카드조회</span>
+          </button>
+        </div>
+
+        <div className="mt-[22px] h-[8.019px] w-full bg-[#f4f4f6]" />
+
+        {/* 결제수단 */}
+        <div className="px-[18.15px] pt-[22px]">
+          <div className="flex items-baseline justify-between">
+            <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">결제수단</p>
+            <span className="whitespace-nowrap text-[11.818px] text-[#8a8a8f]">
+              {method === "joongang"
+                ? "JoongAng PAY"
+                : method === "card"
+                  ? "신용/체크카드"
+                  : method === "transfer"
+                    ? "퀵계좌이체"
+                    : method === "easy"
+                      ? EASY_PAY_LABELS[easyPayProvider]
+                      : method === "other"
+                        ? "기타결제"
+                        : "네이버페이"}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMethod("joongang")}
+            className={`relative mt-[18px] flex h-[172.208px] w-full flex-col rounded-[5.909px] border-[0.844px] border-solid bg-white text-left ${
+              method === "joongang" ? "border-[1.477px] border-[#6519dc]" : "border-[#d3d3d8]"
+            }`}
+          >
+            <span className="px-[16.4px] pt-[12.3px] text-[16.883px] font-bold text-[#111]">JoongAng PAY</span>
+            <div className="mx-[16.4px] mt-[16px] h-[0.844px] bg-[#d3d3d8]" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-[6px]">
+              <div className="flex items-center gap-[10px]">
+                <img alt="" className="h-[18.57px]" src={asset("card-vec1")} />
+                <img alt="" className="h-[4px] w-[18.57px]" src={asset("card-vec2")} />
+              </div>
+              <p className="text-center text-[12.662px] leading-[17.727px] text-[#8a8a8f]">
+                자주 사용하는 카드 등록하고
+                <br />
+                더욱 빠르게 결제하세요!
+              </p>
+            </div>
+          </button>
+
+          <div className="mt-[16px] grid grid-cols-2 gap-x-[8.4px] gap-y-[8.4px]">
+            <button type="button" onClick={() => setMethod("card")} className={methodCardClass("card", method === "card")}>
+              신용/체크카드
+            </button>
+            <button type="button" onClick={() => setMethod("transfer")} className={methodCardClass("transfer", method === "transfer")}>
+              퀵계좌이체
+              <span className="absolute -top-[0.844px] left-[0px] flex h-[17.727px] items-center justify-center rounded-br-[3.377px] rounded-tl-[3.377px] bg-[#19b7cc] px-[6px] text-[10.13px] font-medium text-white">
+                즉시할인
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMethod("easy");
+                setShowEasyPaySheet(true);
+              }}
+              className={methodCardClass("easy", method === "easy")}
+            >
+              간편결제
+              <span className="absolute -top-[0.844px] left-[0px] flex h-[17.727px] items-center justify-center rounded-br-[3.377px] rounded-tl-[3.377px] bg-[#19b7cc] px-[6px] text-[10.13px] font-medium text-white">
+                혜택
+              </span>
+            </button>
+            <button type="button" onClick={() => setMethod("other")} className={methodCardClass("other", method === "other")}>
+              기타결제
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMethod("naverpay")}
+            className={`mt-[16px] flex h-[43.474px] w-full items-center justify-between rounded-[3.377px] border-[0.844px] border-solid bg-white px-[11.4px] ${
+              method === "naverpay" ? "border-[1.477px] border-[#6519dc]" : "border-[#d3d3d8]"
+            }`}
+          >
+            <span className="whitespace-nowrap text-[15.195px] text-[#111]">네이버페이</span>
+            <img alt="" className="h-[5.91px] w-[11.82px]" src={asset("chevron-right")} />
+          </button>
+
+          <div className="mt-[16px] space-y-[8px] text-[11.818px] leading-[18.149px] text-[#8a8a8f]">
+            <p>• 네이버페이 결제 시, 카드사 할인 및 포인트 사용이 불가할 수 있습니다.</p>
+            <p>
+              • 네이버페이 결제 시 결제금액의 최대 1%가 적립됩니다. (네이버 유입 1% / 기타경로 0.2%)
+            </p>
+            <p>• 상기 적립율은 2023년 6월 1일 결제 건부터 적용됩니다.</p>
+          </div>
+        </div>
+
+        {/* 약관동의 */}
+        <div className="px-[18.15px] pt-[28px]">
+          <button type="button" onClick={() => setAgreeRequired((v) => !v)} className="flex w-full items-center gap-[8px]">
+            <Toggle checked={agreeRequired} />
+            <span className="whitespace-nowrap text-[14.351px] text-[#222]">결제대행 서비스 약관 필수 동의</span>
+          </button>
+
+          <div className="mt-[18px]">
+            <TermRow label="전자금융거래 기본약관 [필수]" />
+            <TermRow label="개인정보 수집 및 이용에 대한 동의 [필수]" />
+            <TermRow label="개인정보의 제 3자 제공 동의 [필수]" />
+            <TermRow label="개인정보의 처리 위탁 동의 [필수]" />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setAgreeRefundPolicy((v) => !v)}
+            className="mt-[14px] flex w-full items-center gap-[8px]"
+          >
+            <Toggle checked={agreeRefundPolicy} />
+            <span className="whitespace-nowrap text-[14.351px] text-[#222]">취소/환불 정책에 대한 동의</span>
+          </button>
+
+          <div className="mt-[12px] border-b-[0.844px] border-solid border-[#e5e5e8] pb-[12px] text-[11.395px] leading-[20.049px] text-[#a0a0a5]">
+            <p>- 온라인 예매는 영화 상영시간 20분전까지 취소 가능하며, 20분 이후 현장 취소만 가능합니다.</p>
+            <p>- 현장 취소 시 영화 상영시간 이전까지만 가능합니다.</p>
+          </div>
+        </div>
+
+        <div className="mt-[20px] h-[7.597px] w-full bg-[#f4f4f6]" />
+
+        {/* 결제금액 */}
+        <div className="px-[18.15px] pt-[20px]">
+          <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">결제금액</p>
+          <div className="mt-[20px] space-y-[11px] text-[14.351px]">
+            <div className="flex justify-between">
+              <span className="text-[#222]">상품금액</span>
+              <span className="text-[#111]">{price.toLocaleString("ko-KR")}원</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#222]">할인금액</span>
+              <span className="text-[#111]">0원</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#222]">차감금액</span>
+              <span className="text-[#111]">0원</span>
+            </div>
+            <div className="flex justify-between font-bold">
+              <span className="text-[#222]">총 결제금액</span>
+              <span className="text-[#111]">{price.toLocaleString("ko-KR")}원</span>
+            </div>
+          </div>
+
+          <div className="relative mt-[28px] mb-[24px] h-[79.773px] overflow-hidden rounded-[3.377px] bg-gradient-to-r from-[#c8a6f4] to-[#ddb8f8]">
+            <div className="absolute left-[25.3px] top-[9.5px]">
+              <p className="whitespace-nowrap text-[11.396px] font-medium text-white">청년문화예술패스 X 메가박스</p>
+              <p className="mt-[6px] whitespace-nowrap text-[16.883px] font-bold leading-[21.948px] text-white">
+                콤보 3천원 할인!
+                <br />
+                영화 초대권 당첨 기회까지!
+              </p>
+            </div>
+            <div className="absolute right-[12px] top-[8px] size-[57.403px] rounded-full bg-white/25" />
+          </div>
+        </div>
+      </div>
+
+      {/* CTA — pinned to the real viewport bottom like a checkout bar, not
+          just the end of the document (the content above reserves space for
+          it via `pb-[75px]` on its wrapper). */}
+      <button
+        type="button"
+        disabled={!canPay}
+        onClick={() => setShowTermsAlert(true)}
+        className={`fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[55.292px] w-full max-w-[390px] items-center justify-center text-[16.883px] text-white ${
+          canPay ? "bg-[#6a10d9]" : "bg-[#cdcdd2]"
+        }`}
+      >
+        {price.toLocaleString("ko-KR")}원 결제하기
+      </button>
+
+      {/* 약관 동의 팝업 (Figma node 11:298/11:437) — confirming here either
+          finishes checkout directly, or for 간편결제 moves to the provider's
+          confirmation screen (node 11:445) before finishing. */}
+      {showTermsAlert ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-name="약관 동의 팝업">
+          <button
+            type="button"
+            aria-label="닫기"
+            className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/20"
+            onClick={() => setShowTermsAlert(false)}
+          />
+          <div className="relative mx-[35.45px] w-[319.091px] rounded-[24px] bg-[#f2f2f2] px-[20px] py-[24px] text-center shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]">
+            <p className="whitespace-nowrap text-[16.039px] leading-[22.37px] text-[#111]">
+              결제대행 서비스 약관에 동의
+              <br />
+              하시겠습니까?
+            </p>
+            <div className="mt-[20px] flex justify-center gap-[12px]">
+              <button
+                type="button"
+                onClick={() => setShowTermsAlert(false)}
+                className="flex h-[47.273px] w-[139.708px] items-center justify-center rounded-full bg-[#d3d3d6] text-[16.039px] font-medium text-[#111]"
+              >
+                동의안함
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAgreeRequired(true);
+                  setShowTermsAlert(false);
+                  if (method === "easy") {
+                    setStep("provider");
+                  } else {
+                    onConfirm?.();
+                  }
+                }}
+                className="flex h-[47.273px] w-[139.708px] items-center justify-center rounded-full bg-[#d3d3d6] text-[16.039px] font-medium text-[#111]"
+              >
+                동의
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* 간편결제 선택 바텀시트 (public/assets/screenshot/티켓 결제4.PNG) */}
+      {showEasyPaySheet ? (
+        <div className="fixed inset-0 z-40" data-name="간편결제 선택 시트">
+          <button
+            type="button"
+            aria-label="닫기"
+            className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60"
+            onClick={() => setShowEasyPaySheet(false)}
+          />
+          <div className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-[390px] rounded-t-[23.214px] bg-white px-[18.15px] pb-[28px] pt-[20.81px]">
+            <div className="flex items-center justify-between">
+              <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">간편결제 선택</p>
+              <button type="button" aria-label="닫기" onClick={() => setShowEasyPaySheet(false)} className="size-[14.35px]">
+                <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
+                  <path d="M4 4 L16 16 M16 4 L4 16" stroke="#111" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="mt-[16px] grid grid-cols-3 gap-[9.71px]">
+              {EASY_PAY_PROVIDERS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    setEasyPayProvider(p);
+                    setShowEasyPaySheet(false);
+                  }}
+                  className={`flex h-[52.76px] items-center justify-center rounded-[4.221px] border-solid bg-white ${
+                    easyPayProvider === p ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
+                  }`}
+                >
+                  <PayBrand provider={p} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

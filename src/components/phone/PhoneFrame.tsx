@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 
-const PHONE_WIDTH = 390;
-const PHONE_HEIGHT = 844;
-
 /**
- * Fixed-size mobile viewport (iPhone 390x844) used to reproduce the
- * Megabox app screens pixel-for-pixel on a desktop browser.
+ * Page shell for a reproduced screen. Participants open this directly in
+ * their own mobile browser — there is no device bezel — so this just pins
+ * the design's 390px canvas to the real viewport (scaled to fit it, via the
+ * `viewport` export in the root layout) and lets the page scroll naturally.
  */
 export default function PhoneFrame({
   children,
@@ -13,25 +12,28 @@ export default function PhoneFrame({
   overlay,
 }: {
   children: ReactNode;
-  /** Rendered as a fixed overlay pinned to the bottom of the device, outside the scroll area (e.g. tab bar). */
+  /** Pinned to the bottom of the real viewport, outside normal flow (e.g. tab bar). */
   footer?: ReactNode;
-  /** Rendered covering the full device viewport, above everything else (e.g. a dim + bottom sheet). */
+  /** Covers the full real viewport, above everything else (e.g. a dim + bottom sheet). */
   overlay?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-zinc-100 py-8">
-      <div
-        className="relative overflow-hidden rounded-[2.75rem] border-[8px] border-zinc-900 bg-white shadow-2xl"
-        style={{ width: PHONE_WIDTH, height: PHONE_HEIGHT }}
-      >
-        <div className="h-full w-full overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {children}
+    <div className="relative mx-auto min-h-dvh w-full max-w-[390px] overflow-x-hidden bg-white">
+      {/* Some Figma screens let a carousel card "peek" a few px past the
+          390 edge as a scroll hint. Without clipping that here, the
+          overflow inflates the document's scrollWidth past 390, which
+          defeats the viewport `width=390` auto-fit-to-screen trick in the
+          root layout on phones narrower than the design (see `viewport`
+          export in app/layout.tsx). */}
+      {children}
+      {footer ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[390px]">
+          {footer}
         </div>
-        {footer ? (
-          <div className="absolute inset-x-0 bottom-0">{footer}</div>
-        ) : null}
-        {overlay ? <div className="absolute inset-0">{overlay}</div> : null}
-      </div>
+      ) : null}
+      {overlay ? (
+        <div className="fixed inset-0 z-40 mx-auto w-full max-w-[390px]">{overlay}</div>
+      ) : null}
     </div>
   );
 }

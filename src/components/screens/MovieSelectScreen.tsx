@@ -1,4 +1,8 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+
+import { useState } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 import SunBadge from "@/components/phone/SunBadge";
@@ -154,21 +158,25 @@ function AuditoriumRow({
 
 function TheaterSection({
   theater,
+  expanded,
+  onToggle,
   onSelectShowtime,
 }: {
   theater: Theater;
+  expanded: boolean;
+  onToggle?: () => void;
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime) => void;
 }) {
   return (
     <div>
       <div className="flex items-center justify-between px-[18.15px] pt-[19px]">
-        <button type="button" className="flex items-center gap-[5.4px]">
+        <button type="button" onClick={onToggle} className="flex items-center gap-[5.4px]">
           <img alt="" className="block size-[16.883px]" src={asset("star")} />
           <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
           <img
             alt=""
             className="block h-[5.06px] w-[10.13px]"
-            style={{ transform: theater.expanded ? undefined : "rotate(180deg)" }}
+            style={{ transform: expanded ? undefined : "rotate(180deg)" }}
             src={asset("chevron")}
           />
         </button>
@@ -179,7 +187,7 @@ function TheaterSection({
           <span className="whitespace-nowrap text-[12.24px] text-[#666]">극장안내</span>
         </button>
       </div>
-      {theater.expanded
+      {expanded
         ? theater.auditoriums?.map((auditorium) => (
             <AuditoriumRow
               key={auditorium.name}
@@ -202,9 +210,16 @@ function TheaterSection({
  */
 export default function MovieSelectScreen({
   onSelectShowtime,
+  onClose,
 }: {
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime) => void;
+  onClose?: () => void;
 }) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(THEATERS.map((t) => [t.name, t.expanded])),
+  );
+  const [segment, setSegment] = useState<"all" | "special">("all");
+
   return (
     <div className="relative min-h-full w-[390px] bg-white pb-[24px]" data-node-id="9:2" data-name="Screen 2 - 영화별 예매">
       {/* Header */}
@@ -216,7 +231,7 @@ export default function MovieSelectScreen({
         <p className="absolute left-[116.49px] top-[65.21px] whitespace-nowrap text-[16.039px] font-bold text-white">
           영화별 예매
         </p>
-        <button type="button" className="absolute left-[352px] top-[66.7px] size-[16.04px]">
+        <button type="button" onClick={onClose} aria-label="닫기" className="absolute left-[352px] top-[66.7px] size-[16.04px]">
           <img alt="" className="absolute inset-0 block size-full" src={asset("menu1")} />
           <img alt="" className="absolute inset-0 block size-full" src={asset("menu2")} />
         </button>
@@ -286,18 +301,40 @@ export default function MovieSelectScreen({
 
       {/* Segmented control */}
       <div className="relative mx-[18.15px] mt-[20px] flex h-[31.656px] w-[103.831px] rounded-[5.065px] bg-[#efeff2] p-[1.7px]">
-        <div className="flex flex-1 items-center justify-center rounded-[4.221px] bg-white shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]">
-          <span className="whitespace-nowrap text-[12.662px] font-medium text-[#1a1a1a]">전체</span>
-        </div>
-        <div className="flex flex-1 items-center justify-center">
-          <span className="whitespace-nowrap text-[12.662px] text-[#8a8a8a]">특별관</span>
-        </div>
+        <button
+          type="button"
+          onClick={() => setSegment("all")}
+          className={`flex flex-1 items-center justify-center rounded-[4.221px] ${
+            segment === "all" ? "bg-white shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]" : ""
+          }`}
+        >
+          <span className={`whitespace-nowrap text-[12.662px] ${segment === "all" ? "font-medium text-[#1a1a1a]" : "text-[#8a8a8a]"}`}>
+            전체
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSegment("special")}
+          className={`flex flex-1 items-center justify-center rounded-[4.221px] ${
+            segment === "special" ? "bg-white shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]" : ""
+          }`}
+        >
+          <span className={`whitespace-nowrap text-[12.662px] ${segment === "special" ? "font-medium text-[#1a1a1a]" : "text-[#8a8a8a]"}`}>
+            특별관
+          </span>
+        </button>
       </div>
 
       {/* Theater sections */}
       <div className="mt-[20px]">
         {THEATERS.map((theater) => (
-          <TheaterSection key={theater.name} theater={theater} onSelectShowtime={onSelectShowtime} />
+          <TheaterSection
+            key={theater.name}
+            theater={theater}
+            expanded={expanded[theater.name] ?? false}
+            onToggle={() => setExpanded((e) => ({ ...e, [theater.name]: !e[theater.name] }))}
+            onSelectShowtime={onSelectShowtime}
+          />
         ))}
       </div>
     </div>
