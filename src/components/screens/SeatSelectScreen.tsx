@@ -290,7 +290,7 @@ function SeatMinimap({
   bookedIds,
   selectedIds,
   zoneGrid,
-  redDotSeat,
+  redDotSeats,
 }: {
   hall: HallConfig;
   guide: GuideRect;
@@ -298,8 +298,8 @@ function SeatMinimap({
   selectedIds: Set<string>;
   /** 실험 3 B 변형: 고정 4x4 구역 색을 미니맵에도 그리고, 움직이는 보라 박스는 생략한다. */
   zoneGrid?: boolean;
-  /** 실험 3 T2: 미니맵에서만 정답 좌석을 빨간 점으로 표시한다. */
-  redDotSeat?: string;
+  /** 실험 3: 미니맵에서만 정답 좌석(2인 과제이므로 짝 좌석 포함)을 빨간 점으로 표시한다. */
+  redDotSeats?: string[];
 }) {
   return (
     <div
@@ -323,7 +323,7 @@ function SeatMinimap({
           ))
         : null}
       {hall.seats.map((seat) => {
-        const isRedDot = redDotSeat === seat.id;
+        const isRedDot = redDotSeats?.includes(seat.id) ?? false;
         const background = isRedDot
           ? "#ff3b30"
           : bookedIds.has(seat.id)
@@ -526,7 +526,7 @@ export default function SeatSelectScreen({
   initialSenior = 0,
   bookedSeatOverride,
   zoneGrid = false,
-  redDotSeat,
+  redDotSeats,
   initialSelectedSeats,
   onBack,
   onConfirm,
@@ -549,8 +549,8 @@ export default function SeatSelectScreen({
   initialSelectedSeats?: string[];
   /** 실험 3(설계서 3장) B 변형: 움직이는 보라 뷰포트 박스 대신 고정 4x4 구역 색을 좌석판·미니맵에 칠한다. */
   zoneGrid?: boolean;
-  /** 실험 3 T2: 미니맵에서만 정답 좌석을 빨간 점으로 표시한다. */
-  redDotSeat?: string;
+  /** 실험 3: 미니맵에서만 정답 좌석(2인 과제이므로 짝 좌석 포함)을 빨간 점으로 표시한다. */
+  redDotSeats?: string[];
   onBack?: () => void;
   onConfirm?: (seatIds: string[], counts: Counts) => void;
   /** 클릭된 좌석(자동 짝선택된 쪽은 제외) 하나마다 호출 — 실험용 세부 로깅에만 쓴다. */
@@ -768,7 +768,7 @@ export default function SeatSelectScreen({
             bookedIds={bookedIds}
             selectedIds={selectedIds}
             zoneGrid={zoneGrid}
-            redDotSeat={redDotSeat}
+            redDotSeats={redDotSeats}
           />
         </div>
       </div>

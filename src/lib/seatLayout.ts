@@ -110,8 +110,8 @@ function pixelPartitions(values: number[], target = 4): number[][] {
   });
 }
 
-function bandLookup(values: number[]): Map<number, number> {
-  const bands = pixelPartitions(values);
+function bandLookup(values: number[], target = 4): Map<number, number> {
+  const bands = pixelPartitions(values, target);
   const lookup = new Map<number, number>();
   bands.forEach((band, i) => band.forEach((v) => lookup.set(v, i)));
   return lookup;
@@ -127,7 +127,11 @@ function buildHallSeats(rows: string[], colsByRow: Record<string, number[]>, ais
       y: rowIndex * PITCH + MARGIN,
     })),
   );
-  const colBandOf = bandLookup(rawSeats.map((s) => s.x));
+  // 파일럿 피드백(2026-12-13): 열(가로) 구역이 기본 target=4로는 3~4칸씩
+  // 너무 잘게 쪼개졌다("3열씩 끊어지는 게 너무 적다"). target=5로 올려서
+  // 소형관은 4구역(4/5/5/4칸), 대형관은 5구역(5/5/4/4/5칸)으로 더 넓게
+  // 묶이게 했다 — 행(세로) 구역은 그대로 둔다.
+  const colBandOf = bandLookup(rawSeats.map((s) => s.x), 5);
   const rowBandOf = bandLookup(rawSeats.map((s) => s.y));
   return rawSeats.map((s) => ({ ...s, colBand: colBandOf.get(s.x)!, rowBand: rowBandOf.get(s.y)! }));
 }

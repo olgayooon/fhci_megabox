@@ -72,10 +72,10 @@ export type Theater = {
 const POSTERS: { label: string; from: string; to: string; src?: string }[] = [
   { label: "어벤져스", from: "#2c5a38", to: "#0b1a10", src: "/posters/avengers-doomsday.jpg" },
   { label: "듄", from: "#e0a441", to: "#7a4a14", src: "/posters/dune-part3.jpg" },
-  { label: "뉴른베르크", from: "#3a404c", to: "#14171c" },
-  { label: "", from: "#f0b64e", to: "#d8587f" },
-  { label: "헥스", from: "#2b3f7c", to: "#8a3f8c" },
-  { label: "", from: "#e6daf0", to: "#bda6d8" },
+  { label: "뉘른베르크", from: "#3a404c", to: "#14171c", src: "/posters/nuremberg.jpg" },
+  { label: "짱구는 못말려: 나의 요괴 바캉스", from: "#f0b64e", to: "#d8587f", src: "/posters/crayon-shin-chan.jpg" },
+  { label: "헥스", from: "#2b3f7c", to: "#8a3f8c", src: "/posters/hex.jpg" },
+  { label: "천년여우", from: "#e6daf0", to: "#bda6d8", src: "/posters/sennen-joyuu.jpg" },
 ];
 
 // 설계서 1.4 "회차 데이터 (세트 X, Y)"의 극장 5곳 — 1~3번은 설계서가 준

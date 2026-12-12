@@ -53,7 +53,7 @@ function taskT1(dataset: Dataset) {
     ),
     occupied,
     answer: new Set([answerSeat, partnerSeat]),
-    redDotSeat: answerSeat,
+    redDotSeats: [answerSeat, partnerSeat],
   };
 }
 
@@ -85,7 +85,7 @@ function taskT2(dataset: Dataset) {
     ),
     occupied,
     answer: new Set([answerSeat, partnerSeat]),
-    redDotSeat: answerSeat,
+    redDotSeats: [answerSeat, partnerSeat],
   };
 }
 
@@ -255,7 +255,7 @@ export default function SeatGridTask({
         bookedSeatOverride={bookedSeatOverride}
         initialAdult={taskConfig.people}
         zoneGrid={variant === "B"}
-        redDotSeat={taskConfig.redDotSeat}
+        redDotSeats={taskConfig.redDotSeats}
         onBack={() => blockedClick("back")}
         onSeatToggle={step === "active" ? handleSeatToggle : undefined}
         onConfirm={(seatIds) => submit(seatIds)}

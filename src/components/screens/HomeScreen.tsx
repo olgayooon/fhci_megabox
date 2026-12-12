@@ -123,7 +123,13 @@ export default function HomeScreen() {
       <p className="absolute left-[180.23px] top-[645.99px] whitespace-nowrap text-[16.039px] text-[#111]" data-node-id="10:112">듄: 파트 3</p>
       <p className="absolute left-[180.23px] top-[671.7px] whitespace-nowrap text-[11.818px] text-[#9a9aa0]">누적관객수 0 · D-12</p>
 
-      <div className="absolute left-[341.88px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] bg-gradient-to-b from-[#e8e49a] to-[#c9c27a]" />
+      <img
+        src="/posters/sennen-joyuu.jpg"
+        alt="천년여우 포스터"
+        className="absolute left-[341.88px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] object-cover"
+        data-node-id="10:114"
+        data-name="Poster 천년여우"
+      />
       <div className="absolute left-[341.88px] top-[604.84px] h-[29.545px] w-[149.838px] rounded-[5.909px] border-[1.266px] border-solid border-[#6519dc] bg-white" />
       <p className="absolute left-[342.73px] top-[645.99px] whitespace-nowrap text-[16.039px] text-[#111]" data-node-id="10:116">천년여우</p>
       <p className="absolute left-[342.73px] top-[671.7px] whitespace-nowrap text-[11.818px] text-[#9a9aa0]">천년의 사랑</p>

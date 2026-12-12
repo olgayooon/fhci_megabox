@@ -17,8 +17,13 @@ export type ZonePalette = {
   miniFill: string;
 };
 
-// Same column-color hues as the reference (cycled every 5 column bands).
-const HUES = [190, 95, 245, 350, 45];
+// 파일럿 피드백(2026-12-13): 황금각으로 열밴드마다 전부 다른 색을 주니
+// (큰 상영관은 열밴드가 8개) 색이 너무 많고 번잡해 보였다. 또한 이 B 변형의
+// 과제 자체가 "미니맵에 빨간 점으로 표시된 정답 좌석"을 찾는 것이라, 구역
+// 색에 빨간 계열이 섞이면 정답 표시와 헷갈린다. 그래서 4가지 색(파랑·노랑·
+// 보라·청록, 빨간/주황 계열은 전혀 없음)만 4칸마다 반복해서 쓰도록 되돌렸다
+// — 바로 옆 열밴드끼리는 늘 다른 색이 오고, 전체 색 가짓수는 적게 유지된다.
+const HUES = [230, 70, 285, 150];
 
 /** Sizes of each band when splitting `count` items into ~`target`-sized
  * groups, last-band-smaller when it doesn't divide evenly (reference's
@@ -47,6 +52,10 @@ export function bandIndexOf(index: number, starts: number[]): number {
 export function zonePalette(rowBand: number, colBand: number): ZonePalette {
   const hue = HUES[colBand % HUES.length];
   const colored = (rowBand + colBand) % 2 === 0;
+  // 체커보드의 "쉬는" 칸(quiet)은 원래 설계대로 같은 구역 색을 옅게 섞어
+  // 둔다 — 예매가능 좌석에서 색을 완전히 빼는 건 예매불가(booked) 좌석
+  // 쪽 얘기였고, booked 좌석은 SeatButton/SeatMinimap에서 애초에 이
+  // zonePalette를 거치지 않고 항상 단색 회색으로만 그려진다.
   return colored
     ? {
         colored,
