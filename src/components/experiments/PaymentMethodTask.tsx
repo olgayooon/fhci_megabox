@@ -11,12 +11,27 @@ import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
 import { viewportTag } from "@/lib/sessionAssignment";
 
 type TaskId = "T1" | "T2" | "T3";
+// 좌석선택 화면에서 "어떤 좌석을 골라야 하지?"라고 헷갈리지 않도록, 좌석
+// 번호를 콕 집어 알려준다 — 이 실험이 측정하는 건 간편결제 제공사
+// 선택뿐이라 좌석 자체는 채점 대상이 아니지만, 참가자마다 동일한 좌석을
+// 고르게 해서 좌석 찾기 시간이 결제 과정 측정에 섞여 들지 않게 한다.
+// F5·F6은 기본 예매가능 비율(약 89%)에서 항상 비어 있는 좌석이다(중앙부터
+// 채워지는 점유 패턴 위에서 F열 5·6번은 중심에서 떨어져 있어 거의 매번
+// 예매가능으로 남음).
+const SEAT_INSTRUCTION = (
+  <>
+    좌석 <strong>F5, F6</strong>을 선택하고 결제 화면으로 이동하세요.
+  </>
+);
 const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }> = {
   T1: {
     provider: "npay",
     prompt: (
       <>
-        간편결제 중 <strong className="text-[#6519dc]">네이버페이</strong>로 결제를 완료하세요.
+        {SEAT_INSTRUCTION}
+        <br />
+        <br />
+        그다음 간편결제 중 <strong className="text-[#6519dc]">네이버페이</strong>로 결제를 완료하세요.
       </>
     ),
   },
@@ -24,7 +39,10 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
     provider: "kakaopay",
     prompt: (
       <>
-        간편결제 중 <strong className="text-[#6519dc]">카카오페이</strong>로 결제를 완료하세요.
+        {SEAT_INSTRUCTION}
+        <br />
+        <br />
+        그다음 간편결제 중 <strong className="text-[#6519dc]">카카오페이</strong>로 결제를 완료하세요.
       </>
     ),
   },
@@ -32,7 +50,10 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
     provider: "kbpay",
     prompt: (
       <>
-        간편결제 중 <strong className="text-[#6519dc]">KB Pay</strong>로 결제를 완료하세요.
+        {SEAT_INSTRUCTION}
+        <br />
+        <br />
+        그다음 간편결제 중 <strong className="text-[#6519dc]">KB Pay</strong>로 결제를 완료하세요.
       </>
     ),
   },
