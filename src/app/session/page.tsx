@@ -14,7 +14,6 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 
 import PhoneFrame from "@/components/phone/PhoneFrame";
 import TheaterToggleTask from "@/components/experiments/TheaterToggleTask";
@@ -59,27 +58,27 @@ function CenterCard({
 }: {
   title: string;
   body: ReactNode;
-  cta: string;
-  onCta: () => void;
+  cta?: string;
+  onCta?: () => void;
 }) {
   return (
     <div className="flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
       <p className="text-[16.039px] font-bold text-[#111]">{title}</p>
       <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{body}</p>
-      <button
-        type="button"
-        onClick={onCta}
-        className="mt-[22px] flex h-[49px] w-[220px] items-center justify-center rounded-full bg-[#6519dc] text-[16.039px] font-bold text-white"
-      >
-        {cta}
-      </button>
+      {cta ? (
+        <button
+          type="button"
+          onClick={onCta}
+          className="mt-[22px] flex h-[49px] w-[220px] items-center justify-center rounded-full bg-[#6519dc] text-[16.039px] font-bold text-white"
+        >
+          {cta}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 export default function SessionPage() {
-  const router = useRouter();
-
   const [identity, setIdentity] = useState<{ participantNo: number; group: "1" | "2" } | null>(null);
   const [phase, setPhase] = useState<Phase>("start");
   const [expIndex, setExpIndex] = useState(0);
@@ -413,7 +412,7 @@ export default function SessionPage() {
   if (phase === "complete") {
     return (
       <PhoneFrame>
-        <CenterCard title="참여해 주셔서 감사합니다" body="실험이 모두 종료되었습니다." cta="홈으로" onCta={() => router.push("/")} />
+        <CenterCard title="참여해 주셔서 감사합니다" body="실험이 모두 종료되었습니다." />
       </PhoneFrame>
     );
   }
