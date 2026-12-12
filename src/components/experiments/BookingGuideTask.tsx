@@ -203,7 +203,7 @@ export default function BookingGuideTask({
   };
 
   const submitPayment = (seatIds: string[]) => {
-    const rightRound = roundIndex === ANSWER_ROUND_INDEX;
+    const rightRound = roundIndex === ANSWER_ROUND_INDEX[dataset];
     const correct = rightRound && seatIds.length === 2 && seatIds.every((id) => isWithinTarget(id, variant));
     logEvent(ctx, "pay_attempt", elapsed(), { round: roundIndex, seats: seatIds, correct });
     if (!correct) {

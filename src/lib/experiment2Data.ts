@@ -13,10 +13,21 @@
  * 앞쪽"보다 훨씬 명확하다. F~H행(13개 행 중 정중앙 G행 기준 위아래 한
  * 행씩)은 실제 데이터에서도 1~16열이 통로 없이 이어져 있고, 15~16열은
  * 두 번째 통로(14열 뒤) 다음에 오는 벽쪽 마지막 2열 블록과 정확히
- * 일치한다. 4번째 회차만 그 구역에 나란히 빈 두 자리가 있고, 나머지
- * 4개 회차는 그 구역이 모두 예약되어 있다. 잔여석 숫자는 설계서의 171석
- * 기준 제안값(세트 X: 116, 98, 42, 64, 7 / 세트 Y: 108, 91, 47, 59, 9)을
- * 같은 점유율로 210석 기준으로 다시 환산한 값이다. 구역 밖 좌석의 예약
+ * 일치한다. 정답 회차 각 세트에서 하나씩만 그 구역에 나란히 빈 두
+ * 자리가 있고, 나머지 4개 회차는 그 구역이 모두 예약되어 있다.
+ *
+ * 파일럿 피드백(2026-12-13): 원래는 두 세트 모두 4번째 회차가 정답이라,
+ * 화면 1에서 "네 번째 회차가 정답이었다"를 외우면 화면 2에서도 그대로
+ * 맞힐 수 있었다. 그래서 세트별 정답 회차 위치를 다르게 뒀다
+ * (ANSWER_ROUND_INDEX_BY_DATASET: X는 4번째, Y는 2번째). 세트 Y의
+ * 기존 4번째 회차 잔여석(72석)은 세트 X의 정답 회차 잔여석(79석)과
+ * 너무 비슷해 "잔여석이 70~80대인 회차가 정답"이라는 잘못된 지름길
+ * 패턴을 만들 수 있어, 50석으로 멀찍이 떨어뜨렸다(더 이상 두 세트
+ * 어느 쪽의 정답 회차도 아니므로 평범한 비정답 회차로만 보이면 된다).
+ *
+ * 잔여석 숫자는 설계서의 171석 기준 제안값(세트 X: 116, 98, 42, 64, 7 /
+ * 세트 Y: 108, 91, 47, 59, 9)을 같은 점유율로 210석 기준으로 다시 환산한
+ * 값이다(세트 Y의 4번째 값만 위 사유로 추가 조정). 구역 밖 좌석의 예약
  * 여부는 설계서가 정하지 않아, 표의 잔여석 합계를 그대로 맞추는 선에서
  * 임의로(좌석 목록 순서대로) 채웠다 — 실제 메가박스 데이터가 아니라
  * 과제 재현용 근사치.
@@ -51,10 +62,12 @@ function isInCols(row: string, col: number, cols: number[]) {
 // 171석 기준 설계서 제안값을, 같은 점유율로 210석 기준으로 다시 환산한 값
 // (예: 116/171 ≈ 142/210).
 const REMAINING_X = [142, 120, 52, 79, 9];
-const REMAINING_Y = [133, 112, 58, 72, 11];
+const REMAINING_Y = [133, 112, 58, 50, 11]; // 4번째 값(옛 72)을 X의 정답 잔여석(79)과 안 헷갈리게 50으로 조정 — 더 이상 정답 회차가 아니므로
 const TIMES_X = ["09:00", "12:00", "15:00", "18:00", "21:00"];
 const TIMES_Y = ["11:00", "14:00", "17:00", "20:00", "23:00"];
-export const ANSWER_ROUND_INDEX = 3; // 4번째 회차 (0-indexed)
+// 세트마다 정답 회차 위치를 다르게 둬서, 화면 1에서 "몇 번째 회차가
+// 정답이었다"를 외워도 화면 2에서 그대로 통하지 않게 한다.
+export const ANSWER_ROUND_INDEX: Record<Dataset, number> = { X: 3, Y: 1 }; // X: 4번째, Y: 2번째 (0-indexed)
 
 export type Round = { index: number; time: string; endTime: string; remaining: number; total: number };
 
@@ -76,7 +89,7 @@ export function roundsFor(dataset: Dataset): Round[] {
 export function bookedSeatsFor(dataset: Dataset, roundIndex: number, variant: Variant = "B"): Set<string> {
   const rounds = roundsFor(dataset);
   const round = rounds[roundIndex];
-  const isAnswerRound = roundIndex === ANSWER_ROUND_INDEX;
+  const isAnswerRound = roundIndex === ANSWER_ROUND_INDEX[dataset];
   const answerSeats = ANSWER_SEATS_BY_VARIANT[variant];
 
   const exclusionCols = EXCLUSION_COLS[variant];

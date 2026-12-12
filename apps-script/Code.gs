@@ -48,9 +48,21 @@
  *     행끼리 배경색이 번갈아 표시돼 한 참가자의 이벤트를 눈으로 따라가기
  *     쉬워진다(이후 새로 쌓이는 행에도 자동 적용).
  *   - 같은 메뉴의 "요약표 새로 만들기"를 실행하면 Events를 "참가자 ×
- *     실험 × 화면" 단위로 집계한 Summary 탭을 (다시) 만든다 — 완료
+ *     실험 × 과제 × 화면" 단위로 집계한 Summary 탭을 (다시) 만든다 — 완료
  *     시간·정오답·오답 횟수 등 분석에 바로 쓰는 값만 한 줄에 모아 둔다.
  *     새 이벤트가 쌓인 뒤에는 메뉴에서 다시 실행해 갱신한다.
+ *
+ * 설문 결과 별도 탭(2026-12-13):
+ *   - 설문 제출 이벤트(intake_survey_done/screen_survey_done/
+ *     comparison_survey_done/final_survey_done)는 지금까지처럼 Events에도
+ *     그대로 한 줄 쌓이지만(detail_json 안에 답변 전체가 JSON으로 뭉쳐
+ *     있음), 그와 별도로 **문항 하나당 한 줄**로 풀어 "Surveys" 탭에도
+ *     같이 적재한다 — detail_json을 열지 않고도 시트에서 바로 필터링·
+ *     피벗할 수 있게 하기 위해서다. 실험마다 문항 구성이 다 달라 "문항
+ *     마다 열 하나"로 만들면 실험이 늘 때마다 표가 깨지므로, 대신
+ *     participant_no/experiment/survey_type/question_id/answer를 각각
+ *     열로 둔 세로로 긴(long) 표로 쌓는다. "Surveys" 탭은 시트에 없으면
+ *     헤더와 함께 **자동으로 만들어지므로** 미리 준비해 둘 필요 없다.
  */
 
 /**
@@ -213,6 +225,91 @@ function buildSummary() {
   summary.autoResizeColumns(1, out[0].length);
 }
 
+// Events 행의 각 칸 위치(0부터) — /api/log의 toRow()가 만드는 순서와
+// 반드시 같아야 한다: ts, participant_no, group, experiment, version,
+// version_order, dataset, task_id, event, t_ms, viewport, detail_json,
+// outcome, task_time_ms.
+var EVENTS_COL = {
+  TS: 0,
+  PARTICIPANT_NO: 1,
+  GROUP: 2,
+  EXPERIMENT: 3,
+  VERSION: 4,
+  VERSION_ORDER: 5,
+  DATASET: 6,
+  TASK_ID: 7,
+  EVENT: 8,
+  DETAIL_JSON: 11,
+};
+
+var SURVEY_TYPE_BY_EVENT = {
+  intake_survey_done: "intake",
+  screen_survey_done: "screen",
+  comparison_survey_done: "comparison",
+  final_survey_done: "final",
+};
+
+/**
+ * Events에 막 추가된 행들 중 설문 제출 이벤트만 골라, 그 detail_json의
+ * answers 객체를 문항 하나당 한 줄로 풀어 "Surveys" 탭에 쌓는다(없으면
+ * 헤더와 함께 자동 생성). Events 자체는 그대로 두고 이건 보조 적재일
+ * 뿐이라, 여기서 뭔가 실패해도 Events 적재 결과에는 영향 주지 않는다.
+ */
+function appendSurveyRows(ss, eventRows) {
+  var surveyRows = [];
+  eventRows.forEach(function (row) {
+    var surveyType = SURVEY_TYPE_BY_EVENT[row[EVENTS_COL.EVENT]];
+    if (!surveyType) return;
+    var detail;
+    try {
+      detail = JSON.parse(row[EVENTS_COL.DETAIL_JSON] || "{}");
+    } catch (err) {
+      return;
+    }
+    var answers = detail.answers || {};
+    Object.keys(answers).forEach(function (questionId) {
+      var value = answers[questionId];
+      var answerText = typeof value === "string" ? value : JSON.stringify(value);
+      surveyRows.push([
+        row[EVENTS_COL.TS],
+        row[EVENTS_COL.PARTICIPANT_NO],
+        row[EVENTS_COL.GROUP],
+        row[EVENTS_COL.EXPERIMENT],
+        row[EVENTS_COL.TASK_ID],
+        row[EVENTS_COL.VERSION],
+        row[EVENTS_COL.VERSION_ORDER],
+        row[EVENTS_COL.DATASET],
+        surveyType,
+        questionId,
+        answerText,
+      ]);
+    });
+  });
+  if (!surveyRows.length) return;
+  var sheet = ss.getSheetByName("Surveys");
+  if (!sheet) {
+    sheet = ss.insertSheet("Surveys");
+    sheet.appendRow([
+      "ts",
+      "participant_no",
+      "group",
+      "experiment",
+      "task_id",
+      "version",
+      "version_order",
+      "dataset",
+      "survey_type",
+      "question_id",
+      "answer",
+    ]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, 11).setFontWeight("bold");
+  }
+  surveyRows.forEach(function (r) {
+    sheet.appendRow(r);
+  });
+}
+
 function doPost(e) {
   var body = JSON.parse(e.postData.contents);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -241,6 +338,14 @@ function doPost(e) {
     rows.forEach(function (row) {
       sheet.appendRow(row);
     });
+    if (body.sheet === "Events") {
+      try {
+        appendSurveyRows(ss, rows);
+      } catch (err) {
+        // Surveys 탭 적재가 실패해도 Events 적재 자체는 이미 끝났으니
+        // 참가자에게 보이는 응답에는 영향을 주지 않는다.
+      }
+    }
     return respond({ ok: true, written: rows.length });
   }
 
