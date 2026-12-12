@@ -1,0 +1,72 @@
+/**
+ * Minimal event logger for the A/B experiments, per the design doc's
+ * "공통 로깅 규칙" (0.5) and the seat-grid experiment's AI guide (section 6):
+ * every event gets participant/condition/task context plus a timestamp,
+ * logged to the console and appended to localStorage so a session's full
+ * event list can be inspected or exported later. No backend yet — this is
+ * the "일단 콘솔/localStorage만" stage.
+ */
+
+const STORAGE_KEY = "megabox_exp_log";
+
+export type ExperimentContext = {
+  participantId?: string;
+  participantNo?: number;
+  group?: string;
+  experiment: string;
+  version: string; // "A" | "B"
+  versionOrder?: 1 | 2; // 1st or 2nd version this participant performed, per 설계서 0.4
+  dataset?: string; // "X" | "Y"
+  taskId?: string;
+  viewport?: string; // "<width>x<height>", per 설계서 0.1 반응형 기준
+};
+
+export type LogEvent = ExperimentContext & {
+  event: string;
+  t_ms: number; // ms since this task's task_start (0 if not started yet)
+  ts: string; // ISO wall-clock time
+  [key: string]: unknown;
+};
+
+function readAll(): LogEvent[] {
+  if (typeof window === "undefined") return [];
+  try {
+    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as LogEvent[];
+  } catch {
+    return [];
+  }
+}
+
+function writeAll(events: LogEvent[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  } catch {
+    // localStorage full/unavailable — logging is best-effort only.
+  }
+}
+
+export function logEvent(ctx: ExperimentContext, event: string, t_ms: number, detail?: Record<string, unknown>) {
+  const entry: LogEvent = { ...ctx, event, t_ms, ts: new Date().toISOString(), ...detail };
+  console.log("[exp]", entry);
+  writeAll([...readAll(), entry]);
+}
+
+export function readExperimentLog(): LogEvent[] {
+  return readAll();
+}
+
+export function clearExperimentLog() {
+  writeAll([]);
+}
+
+export function downloadExperimentLog() {
+  const events = readAll();
+  const blob = new Blob([JSON.stringify(events, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `megabox_exp_log_${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

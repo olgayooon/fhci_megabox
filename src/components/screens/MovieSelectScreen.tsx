@@ -2,19 +2,59 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 import SunBadge from "@/components/phone/SunBadge";
+import { theatersFor, isEvening, type Dataset } from "@/lib/experiment1Data";
+import { SMALL_HALL_SEATS, BIG_HALL_SEATS, type HallSize } from "@/lib/seatLayout";
+
+export type { HallSize };
+
+// 실제 좌석선택 화면이 쓰는 두 상영관(참고 레포 추출 데이터): 소형관 210석, 대형관 342석.
+const HALL_SEAT_COUNT: Record<HallSize, number> = {
+  small: SMALL_HALL_SEATS.length,
+  big: BIG_HALL_SEATS.length,
+};
+
+// 저녁 시간대(17~22시, experiment1Data.ts의 isEvening과 동일 정의)에
+// 대형관을 쓰는 극장 — 광명AK플라자(0), 금정AK플라자(2), 안양일번가(3).
+const BIG_HALL_THEATER_INDICES = new Set([0, 2, 3]);
+
+// 설계서 1.4의 회차 데이터(세트 X/Y)는 극장마다 서로 다른 가상 상영관
+// 크기(171/148/120/200/96석)를 쓰지만, 실제 좌석선택 화면은 이 소형관/
+// 대형관 두 곳뿐이다. 두 숫자 체계가 서로 달라 보이지 않도록 —
+// "63/171" 다음에 210석 좌석판이 뜨는 식이 아니라 — 이 화면에 보여줄
+// "잔여/전체"만 점유율은 그대로 두고 분모를 실제 좌석판(해당 회차가 쓸
+// hall)과 맞춰 다시 스케일한다. 실험 데이터(src/lib/experiment1Data.ts)
+// 자체, 그리고 /exp1·/session이 쓰는 원래 숫자는 건드리지 않는다 —
+// 설계서에 명시된 실험용 수치이기 때문이다.
+function scaleToRealHall(remaining: number, total: number, hall: HallSize) {
+  const seatCount = HALL_SEAT_COUNT[hall];
+  const ratio = remaining / Math.max(1, total);
+  return { available: Math.round(ratio * seatCount), total: seatCount };
+}
 
 const asset = (name: string) => `/assets/movie-select/${name}.svg`;
+
+// 상영 종료 시각은 설계서에 없어 실험 2(experiment2Data.ts)와 같은 가정을 쓴다:
+// 러닝타임 2시간 + 쉬는 시간 10분.
+function addRuntime(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + 2 * 60 + 10;
+  const hh = Math.floor(total / 60) % 24;
+  const mm = total % 60;
+  return `~${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
 
 export type Showtime = {
   time: string;
   end: string;
   available: number;
   total: number;
+  hall: HallSize;
   morning?: boolean;
+  soldout?: boolean;
 };
 
 export type Auditorium = {
@@ -29,79 +69,71 @@ export type Theater = {
   auditoriums?: Auditorium[];
 };
 
-const POSTERS: { label: string; from: string; to: string }[] = [
-  { label: "어벤져스", from: "#2c5a38", to: "#0b1a10" },
-  { label: "듄", from: "#e0a441", to: "#7a4a14" },
+const POSTERS: { label: string; from: string; to: string; src?: string }[] = [
+  { label: "어벤져스", from: "#2c5a38", to: "#0b1a10", src: "/posters/avengers-doomsday.jpg" },
+  { label: "듄", from: "#e0a441", to: "#7a4a14", src: "/posters/dune-part3.jpg" },
   { label: "뉴른베르크", from: "#3a404c", to: "#14171c" },
   { label: "", from: "#f0b64e", to: "#d8587f" },
   { label: "헥스", from: "#2b3f7c", to: "#8a3f8c" },
   { label: "", from: "#e6daf0", to: "#bda6d8" },
 ];
 
-const THEATER_PILLS = ["수원", "수원남문", "수원인계", "수원AK플라자"];
+// 설계서 1.4 "회차 데이터 (세트 X, Y)"의 극장 5곳 — 1~3번은 설계서가 준
+// 실제 지점명, 4·5번("극장 4"/"극장 5")은 설계서가 "팀에서 정해야 한다"고
+// 비워 둔 자리라 실존 메가박스 지점명(안양일번가, 시흥배곧)으로 채웠다.
+const THEATER_NAMES = ["광명AK플라자", "광명소하", "금정AK플라자", "안양일번가", "시흥배곧"];
 
-const DATES: { day: string; label: string; color: string; selected?: boolean }[] = [
-  { day: "12.16", label: "수", color: "text-white", selected: true },
+const DATES: { day: string; label: string; color: string }[] = [
+  { day: "12.16", label: "수", color: "text-[#1a1a1a]" },
   { day: "17", label: "목", color: "text-[#1a1a1a]" },
   { day: "18", label: "금", color: "text-[#1a1a1a]" },
   { day: "19", label: "토", color: "text-[#37a6f7]" },
   { day: "20", label: "일", color: "text-[#f4524d]" },
 ];
 
-const THEATERS: Theater[] = [
-  {
-    name: "수원",
-    expanded: true,
+function buildTheaters(dataset: Dataset, date: "16" | "17"): Theater[] {
+  const data = theatersFor(dataset);
+  return data.map((t, i) => ({
+    name: THEATER_NAMES[i] ?? t.name,
+    expanded: i === 0,
     auditoriums: [
       {
-        name: "컴포트 1관(프리미어시네마EX)",
+        name: t.auditorium,
         format: "2D(자막)",
-        showtimes: [
-          { time: "08:30", end: "~11:10", available: 261, total: 297, morning: true },
-          { time: "14:30", end: "~17:10", available: 275, total: 297 },
-          { time: "17:35", end: "~20:15", available: 251, total: 297 },
-          { time: "20:40", end: "~23:20", available: 243, total: 297 },
-        ],
-      },
-      {
-        name: "컴포트 4관(리클라이너)",
-        format: "2D(자막)",
-        showtimes: [
-          { time: "10:45", end: "~13:25", available: 66, total: 76, morning: true },
-          { time: "13:45", end: "~16:25", available: 76, total: 76 },
-          { time: "16:45", end: "~19:25", available: 66, total: 76 },
-          { time: "19:40", end: "~22:20", available: 33, total: 76 },
-        ],
-      },
-      {
-        name: "컴포트 5관(리클라이너)",
-        format: "2D(자막)",
-        showtimes: [
-          { time: "09:30", end: "~12:10", available: 76, total: 91, morning: true },
-          { time: "12:35", end: "~15:15", available: 76, total: 91 },
-          { time: "15:40", end: "~18:20", available: 52, total: 91 },
-          { time: "18:45", end: "~21:25", available: 59, total: 91 },
-          { time: "21:50", end: "~24:30", available: 68, total: 91 },
-        ],
+        showtimes: (date === "16" ? t.d16 : t.d17).map((s) => {
+          const remaining = s.remaining === "soldout" ? 0 : s.remaining;
+          const hall: HallSize = BIG_HALL_THEATER_INDICES.has(i) && isEvening(s.time) ? "big" : "small";
+          const scaled = scaleToRealHall(remaining, t.totalSeats, hall);
+          return {
+            time: s.time,
+            end: addRuntime(s.time),
+            available: s.remaining === "soldout" ? 0 : scaled.available,
+            total: scaled.total,
+            hall,
+            morning: Number(s.time.split(":")[0]) < 12,
+            soldout: s.remaining === "soldout",
+          };
+        }),
       },
     ],
-  },
-  { name: "수원남문", expanded: false },
-  { name: "수원인계", expanded: false },
-  { name: "수원AK플라자(수원역)", expanded: false },
-];
+  }));
+}
 
-function PosterChip({ label, from, to, selected }: { label: string; from: string; to: string; selected?: boolean }) {
+function PosterChip({ label, from, to, src, selected }: { label: string; from: string; to: string; src?: string; selected?: boolean }) {
   return (
     <div
       className="relative h-[84px] w-[59.935px] shrink-0 overflow-hidden rounded-[5.909px]"
       style={{
-        backgroundImage: `linear-gradient(to bottom, ${from}, ${to})`,
+        backgroundImage: src ? undefined : `linear-gradient(to bottom, ${from}, ${to})`,
         boxShadow: selected ? "0 0 0 2.532px #6519dc" : undefined,
       }}
       data-node-id="9:26"
     >
-      {label ? (
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={label || "포스터"} className="size-full object-cover" />
+      ) : null}
+      {label && !src ? (
         <p className="absolute bottom-[1px] left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-[9.286px] font-bold text-white/85">
           {label}
         </p>
@@ -114,21 +146,28 @@ function TimeSlotCard({ slot, onSelect }: { slot: Showtime; onSelect?: (slot: Sh
   return (
     <button
       type="button"
+      disabled={slot.soldout}
       onClick={() => onSelect?.(slot)}
-      className="flex h-[71.331px] w-[81.883px] shrink-0 flex-col items-center rounded-[4.221px] border-[0.844px] border-solid border-[#d5d5d8] bg-white pt-[12px]"
+      className={`flex h-[71.331px] w-[81.883px] shrink-0 flex-col items-center rounded-[4.221px] border-[0.844px] border-solid pt-[12px] ${
+        slot.soldout ? "border-[#e2e2e5] bg-[#f4f4f6]" : "border-[#d5d5d8] bg-white"
+      }`}
       data-name={`Time ${slot.time}`}
     >
       <div className="flex items-center gap-[2px]">
-        <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{slot.time}</p>
+        <p className={`whitespace-nowrap text-[16.883px] font-bold ${slot.soldout ? "text-[#9a9a9a]" : "text-[#1a1a1a]"}`}>{slot.time}</p>
         {slot.morning ? <SunBadge className="mb-[2px]" /> : null}
       </div>
       <p className="mt-[2px] whitespace-nowrap text-[10.13px] text-[#9a9a9a]">{slot.end}</p>
       <div className="mt-auto flex w-full justify-center rounded-b-[3.799px] bg-[#f1f1f4] py-[2px]">
-        <p className="whitespace-nowrap text-[12.662px]">
-          <span className="text-[#5b1dd1]">{slot.available}</span>
-          <span className="text-[#cfcfd4]"> | </span>
-          <span className="text-[#8e8e93]">{slot.total}</span>
-        </p>
+        {slot.soldout ? (
+          <p className="whitespace-nowrap text-[12.662px] text-[#9a9a9a]">매진</p>
+        ) : (
+          <p className="whitespace-nowrap text-[12.662px]">
+            <span className="text-[#5b1dd1]">{slot.available}</span>
+            <span className="text-[#cfcfd4]"> | </span>
+            <span className="text-[#8e8e93]">{slot.total}</span>
+          </p>
+        )}
       </div>
     </button>
   );
@@ -209,16 +248,26 @@ function TheaterSection({
  * keep the Figma pixel values.
  */
 export default function MovieSelectScreen({
+  dataset = "X",
   onSelectShowtime,
   onClose,
 }: {
-  onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime) => void;
+  dataset?: Dataset;
+  onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime, date: "16" | "17") => void;
   onClose?: () => void;
 }) {
+  const [date, setDate] = useState<"16" | "17">("16");
+  const theaters = useMemo(() => buildTheaters(dataset, date), [dataset, date]);
+
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(THEATERS.map((t) => [t.name, t.expanded])),
+    Object.fromEntries(theaters.map((t) => [t.name, t.expanded])),
   );
   const [segment, setSegment] = useState<"all" | "special">("all");
+
+  const changeDate = (next: "16" | "17") => {
+    setDate(next);
+    setExpanded(Object.fromEntries(theaters.map((t) => [t.name, t.name === theaters[0]?.name])));
+  };
 
   return (
     <div className="relative min-h-full w-[390px] bg-white pb-[24px]" data-node-id="9:2" data-name="Screen 2 - 영화별 예매">
@@ -261,7 +310,7 @@ export default function MovieSelectScreen({
       {/* Theater pills */}
       <div className="mt-[16px] flex items-center justify-between px-[18.15px]">
         <div className="flex gap-[6.33px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {THEATER_PILLS.map((pill) => (
+          {THEATER_NAMES.map((pill) => (
             <span
               key={pill}
               className="flex h-[29.545px] shrink-0 items-center justify-center whitespace-nowrap rounded-[14.773px] bg-[#6519dc] px-[14px] text-[13.506px] font-medium text-white"
@@ -278,23 +327,31 @@ export default function MovieSelectScreen({
         </button>
       </div>
 
-      {/* Date selector */}
+      {/* Date selector — 설계서 1.5: 12/16, 12/17만 동작한다. */}
       <div className="mt-[16px] flex px-[18.15px]">
-        {DATES.map((d) => (
-          <div
-            key={d.day}
-            className={`flex h-[55.714px] w-[52px] flex-col items-center justify-center rounded-[6.753px] ${
-              d.selected ? "bg-[#6519dc]" : ""
-            }`}
-          >
-            <p className={`whitespace-nowrap text-[16.039px] font-bold ${d.selected ? "text-white" : d.color}`}>
-              {d.day}
-            </p>
-            <p className={`mt-[2px] whitespace-nowrap text-[10.974px] ${d.selected ? "text-white" : d.color}`}>
-              {d.label}
-            </p>
-          </div>
-        ))}
+        {DATES.map((d, i) => {
+          const dayKey = i === 0 ? "16" : (d.day as "17");
+          const selectable = i === 0 || i === 1;
+          const selected = selectable && dayKey === date;
+          return (
+            <button
+              type="button"
+              key={d.day}
+              disabled={!selectable}
+              onClick={() => selectable && changeDate(dayKey as "16" | "17")}
+              className={`flex h-[55.714px] w-[52px] flex-col items-center justify-center rounded-[6.753px] ${
+                selected ? "bg-[#6519dc]" : ""
+              }`}
+            >
+              <p className={`whitespace-nowrap text-[16.039px] font-bold ${selected ? "text-white" : d.color}`}>
+                {d.day}
+              </p>
+              <p className={`mt-[2px] whitespace-nowrap text-[10.974px] ${selected ? "text-white" : d.color}`}>
+                {d.label}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-[16px] h-[8.019px] w-full bg-[#f4f4f6]" />
@@ -327,13 +384,13 @@ export default function MovieSelectScreen({
 
       {/* Theater sections */}
       <div className="mt-[20px]">
-        {THEATERS.map((theater) => (
+        {theaters.map((theater) => (
           <TheaterSection
             key={theater.name}
             theater={theater}
             expanded={expanded[theater.name] ?? false}
             onToggle={() => setExpanded((e) => ({ ...e, [theater.name]: !e[theater.name] }))}
-            onSelectShowtime={onSelectShowtime}
+            onSelectShowtime={(t, a, s) => onSelectShowtime?.(t, a, s, date)}
           />
         ))}
       </div>

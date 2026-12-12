@@ -75,10 +75,15 @@ export default function HomeScreen() {
       </div>
 
       {/* Movie cards */}
-      <div className="absolute left-[18.15px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] bg-gradient-to-b from-[#2f6b3e] to-[#0b2415]" data-node-id="10:78" data-name="Poster 어벤져스: 둠스데이" />
+      <img
+        src="/posters/avengers-doomsday.jpg"
+        alt="어벤져스: 둠스데이 포스터"
+        className="absolute left-[18.15px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] object-cover"
+        data-node-id="10:78"
+        data-name="Poster 어벤져스: 둠스데이"
+      />
       <p className="absolute left-[35.03px] top-[386.81px] -translate-x-1/2 whitespace-nowrap text-center text-[33.766px] font-bold text-white">1</p>
       <p className="absolute left-[47.69px] top-[390.21px] whitespace-nowrap text-[16.039px] text-white">55.5%</p>
-      <p className="absolute left-[92.86px] top-[476.33px] -translate-x-1/2 whitespace-nowrap text-center text-[29.545px] font-bold text-white/90">어벤져스</p>
       <div className="absolute left-[29.55px] top-[528.86px] h-[11.818px] w-[37.143px] rounded-[1.688px] bg-black/45" />
       <p className="absolute left-[48.12px] top-[530.27px] -translate-x-1/2 whitespace-nowrap text-center text-[7.175px] font-medium text-white">MEGA MX4D</p>
       <div className="absolute left-[29.55px] top-[543.21px] h-[11.818px] w-[41.364px] rounded-[1.688px] bg-black/45" />
@@ -94,10 +99,15 @@ export default function HomeScreen() {
       <p className="absolute left-[18.15px] top-[645.99px] whitespace-nowrap text-[16.039px] text-[#111]" data-node-id="10:94">어벤져스: 둠스데이</p>
       <p className="absolute left-[18.15px] top-[671.7px] whitespace-nowrap text-[11.818px] text-[#9a9aa0]">누적관객수 0 · D-12</p>
 
-      <div className="absolute left-[180.23px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] bg-gradient-to-b from-[#e4ac48] to-[#6e400f]" data-node-id="10:96" data-name="Poster 듄: 파트 3" />
+      <img
+        src="/posters/dune-part3.jpg"
+        alt="듄: 파트 3 포스터"
+        className="absolute left-[180.23px] top-[380.71px] h-[213.993px] w-[149.838px] rounded-[10.13px] object-cover"
+        data-node-id="10:96"
+        data-name="Poster 듄: 파트 3"
+      />
       <p className="absolute left-[197.11px] top-[386.81px] -translate-x-1/2 whitespace-nowrap text-center text-[33.766px] font-bold text-white">2</p>
       <p className="absolute left-[209.77px] top-[390.21px] whitespace-nowrap text-[16.039px] text-white">15.2%</p>
-      <p className="absolute left-[254.94px] top-[477.83px] -translate-x-1/2 whitespace-nowrap text-center text-[27.013px] font-bold text-white/90">듄</p>
       <div className="absolute left-[191.62px] top-[528.86px] h-[11.818px] w-[37.143px] rounded-[1.688px] bg-black/45" />
       <p className="absolute left-[210.19px] top-[530.27px] -translate-x-1/2 whitespace-nowrap text-center text-[7.175px] font-medium text-white">MEGA MX4D</p>
       <div className="absolute left-[191.62px] top-[543.21px] h-[11.818px] w-[41.364px] rounded-[1.688px] bg-black/45" />

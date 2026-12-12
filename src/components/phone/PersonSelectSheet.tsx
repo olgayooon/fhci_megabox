@@ -4,67 +4,66 @@
 
 import { useState } from "react";
 
+import { bookedSeatIds } from "@/lib/seatOccupancy";
+import {
+  SMALL_HALL_SEATS, SMALL_HALL_DISABLED, SMALL_HALL_WIDTH, SMALL_HALL_HEIGHT,
+  BIG_HALL_SEATS, BIG_HALL_DISABLED, BIG_HALL_WIDTH, BIG_HALL_HEIGHT,
+  SEAT_PITCH, type HallSize,
+} from "@/lib/seatLayout";
+
 const asset = (name: string) => `/assets/sheet/${name}.svg`;
 
-// 23 columns x 15 rows of the seat minimap, reproduced from Figma's literal
-// dot-by-dot layout (node 9:375) as a compact grid instead of ~300 JSX
-// elements: '.' = no seat, 'd' = regular seat, 'l' = highlighted seat.
-const MINIMAP_COLS = [
-  88.64, 97.67, 106.7, 115.73, 124.77, 133.8, 151.86, 160.9, 169.93, 178.96,
-  187.99, 197.03, 206.06, 215.09, 224.12, 233.16, 242.19, 260.25, 269.29,
-  278.32, 287.35, 296.38, 305.42,
-];
-const MINIMAP_ROWS = [
-  327.95, 336.99, 346.02, 355.05, 364.08, 373.12, 382.15, 391.18, 400.21,
-  409.25, 418.28, 427.31, 436.34, 445.38, 454.41,
-];
-const MINIMAP_GRID = [
-  "dddddddddddd..llldd....",
-  "ddddddddddddddddddd....",
-  "ddddddddddddddddddd....",
-  "ddddddddddllddddddd....",
-  "ddddddddddddddddddd....",
-  "ddddddddddldldddddd....",
-  "ddddddddddllllddddd....",
-  "ddddddddddllllddddd....",
-  "ddddddddddllllllldd....",
-  "ddddddddddllllldddd....",
-  "dddddddddllddldddddllll",
-  "ddddddddddddddddddddddl",
-  "ddddddddddldddddddddddl",
-  "dddddddddd...dddddddddl",
-  "dddddddddd...dddddddddl",
-];
+// Same real hall layouts (src/lib/seatLayout.ts) the actual 좌석선택 screen
+// uses, scaled down to fit this bottom sheet's preview card — so this isn't
+// a decorative stand-in, it's the same seat chart the booking screen is
+// about to show, just shrunk. Picks small (210석) vs big (342석) per the
+// showtime actually selected, so an evening slot at one of the big-hall
+// theaters previews the right auditorium here too.
+const MINIMAP_TARGET_WIDTH = 220;
 
-const MINIMAP_ORIGIN_X = Math.min(...MINIMAP_COLS);
-const MINIMAP_ORIGIN_Y = Math.min(...MINIMAP_ROWS);
-const DOT_SIZE = 5.065;
-const MINIMAP_WIDTH = Math.max(...MINIMAP_COLS) - MINIMAP_ORIGIN_X + DOT_SIZE;
-const MINIMAP_HEIGHT = Math.max(...MINIMAP_ROWS) - MINIMAP_ORIGIN_Y + DOT_SIZE;
+const HALLS: Record<HallSize, { seats: typeof SMALL_HALL_SEATS; disabled: Set<string>; width: number; height: number }> = {
+  small: { seats: SMALL_HALL_SEATS, disabled: SMALL_HALL_DISABLED, width: SMALL_HALL_WIDTH, height: SMALL_HALL_HEIGHT },
+  big: { seats: BIG_HALL_SEATS, disabled: BIG_HALL_DISABLED, width: BIG_HALL_WIDTH, height: BIG_HALL_HEIGHT },
+};
 
-function SeatMiniMap() {
+/**
+ * 좌석 분포 미니맵 — 실제 "예매가능/전체" 비율에 맞춰 예약된 자리 수를
+ * 계산하고, 실제 상영관 모양(hall에 따라 210석 A~M 또는 342석 A~O) 위에
+ * 중앙부터 채워 칠한다. 좌석선택 화면과 동일한 좌석 목록·시드를 쓰므로,
+ * 여기서 보이는 분포가 다음 화면의 실제 예매불가 좌석과 정확히 일치한다.
+ * 장애인석은 비율과 무관하게 항상 예약됨으로 표시한다.
+ */
+function SeatMiniMap({
+  remainingSeats,
+  totalSeats,
+  seedKey,
+  hall = "small",
+}: {
+  remainingSeats: number;
+  totalSeats: number;
+  seedKey: string;
+  hall?: HallSize;
+}) {
+  const { seats, disabled, width, height } = HALLS[hall];
+  const scale = MINIMAP_TARGET_WIDTH / width;
+  const minimapWidth = width * scale;
+  const minimapHeight = height * scale;
+  const dotSize = Math.max(1.5, SEAT_PITCH * scale * 0.62);
+  const bookableSeats = seats.filter((s) => !disabled.has(s.id));
+  const bookedSet = bookedSeatIds(bookableSeats, remainingSeats, totalSeats, seedKey);
+
   return (
-    <div
-      className="relative mx-auto"
-      style={{ width: MINIMAP_WIDTH, height: MINIMAP_HEIGHT }}
-    >
-      {MINIMAP_GRID.flatMap((row, r) =>
-        row.split("").map((cell, c) => {
-          if (cell === ".") return null;
-          return (
-            <div
-              key={`${r}-${c}`}
-              className={`absolute size-[5.065px] rounded-[0.633px] ${
-                cell === "l" ? "bg-[#d2d2d5]" : "bg-[#2f2f2f]"
-              }`}
-              style={{
-                left: MINIMAP_COLS[c] - MINIMAP_ORIGIN_X,
-                top: MINIMAP_ROWS[r] - MINIMAP_ORIGIN_Y,
-              }}
-            />
-          );
-        }),
-      )}
+    <div className="relative mx-auto" style={{ width: minimapWidth, height: minimapHeight }}>
+      {seats.map((seat) => {
+        const booked = disabled.has(seat.id) || bookedSet.has(seat.id);
+        return (
+          <div
+            key={seat.id}
+            className={`absolute rounded-[0.633px] ${booked ? "bg-[#d2d2d5]" : "bg-[#2f2f2f]"}`}
+            style={{ left: seat.x * scale, top: seat.y * scale, width: dotSize, height: dotSize }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -121,6 +120,7 @@ export default function PersonSelectSheet({
   showtimeLabel = "12/16(수) 08:30",
   remainingSeats = 261,
   totalSeats = 297,
+  hall = "small",
   onClose,
   onConfirm,
 }: {
@@ -129,6 +129,7 @@ export default function PersonSelectSheet({
   showtimeLabel?: string;
   remainingSeats?: number;
   totalSeats?: number;
+  hall?: HallSize;
   onClose?: () => void;
   onConfirm?: (counts: Record<Counter, number>) => void;
 }) {
@@ -174,7 +175,7 @@ export default function PersonSelectSheet({
           </div>
 
           <div className="mx-[18.15px] mt-[12px] rounded-[6.753px] border-[0.844px] border-solid border-[#dcdce0] px-[18px] pb-[10px] pt-[14px]">
-            <SeatMiniMap />
+            <SeatMiniMap remainingSeats={remainingSeats} totalSeats={totalSeats} seedKey={`${theaterLabel}|${showtimeLabel}`} hall={hall} />
             <p className="mt-[8px] text-center text-[13.084px] text-[#999]">
               <span className="text-[#111]">{remainingSeats}</span>/{totalSeats}
             </p>
