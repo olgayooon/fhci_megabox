@@ -14,7 +14,7 @@ const asset = (name: string) => `/assets/home/${name}.svg`;
 export default function HomeScreen() {
   return (
     <div
-      className="relative w-[390px] bg-white pb-[110px]"
+      className="relative w-[390px] bg-white pb-[calc(110px+var(--safe-b))]"
       style={{ minHeight: 1252 }}
       data-node-id="10:2"
       data-name="Screen 1 - 홈"

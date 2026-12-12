@@ -3,6 +3,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Notch / home-indicator / gesture-bar inset, 0 on phones without one.
+     Used to keep fixed bottom CTAs and bottom sheets from sitting under
+     the system gesture area on devices that have it. */
+  --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
 @theme inline {
@@ -14,4 +18,27 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* Defense in depth against any element (a carousel peeking past its
+     edge, a mis-sized fixed child, …) pushing the real page wider than
+     the viewport on some phone — this stays invisible when nothing does. */
+  overflow-x: hidden;
+}
+
+/* `dvh` isn't supported on some older mobile browsers; an unsupported
+   unit makes the whole declaration invalid and gets dropped, which
+   collapses every h-dvh/min-h-dvh full-screen screen to its content
+   height instead of filling the viewport. A plain duplicate-property
+   fallback (`height: 100vh; height: 100dvh;`) doesn't survive this
+   build's CSS minifier — it fully understands `dvh` and prunes the
+   first declaration as dead code, so the fallback never reaches the
+   browsers that actually need it. Gating it behind `@supports not` runs
+   the check in the browser at render time instead, which the minifier
+   can't resolve away. */
+@supports not (height: 100dvh) {
+  .h-dvh {
+    height: 100vh;
+  }
+  .min-h-dvh {
+    min-height: 100vh;
+  }
 }

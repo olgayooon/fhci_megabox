@@ -33,7 +33,7 @@ export default function EventScreen() {
   const [tab, setTab] = useState<CategoryTab>("전체");
 
   return (
-    <div className="relative min-h-dvh w-[390px] bg-white pb-[110px]" data-name="Screen - 이벤트">
+    <div className="relative min-h-dvh w-[390px] bg-white pb-[calc(110px+var(--safe-b))]" data-name="Screen - 이벤트">
       <AppHeader active="event" />
 
       {/* Category tabs */}

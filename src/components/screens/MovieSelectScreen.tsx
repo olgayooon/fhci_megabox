@@ -209,16 +209,23 @@ function TheaterSection({
   return (
     <div>
       <div className="flex items-center justify-between px-[18.15px] pt-[19px]">
-        <button type="button" onClick={onToggle} className="flex items-center gap-[5.4px]">
-          <img alt="" className="block size-[16.883px]" src={asset("star")} />
-          <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
-          <img
-            alt=""
-            className="block h-[5.06px] w-[10.13px]"
-            style={{ transform: expanded ? undefined : "rotate(180deg)" }}
-            src={asset("chevron")}
-          />
-        </button>
+        {onToggle ? (
+          <button type="button" onClick={onToggle} className="flex items-center gap-[5.4px]">
+            <img alt="" className="block size-[16.883px]" src={asset("star")} />
+            <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
+            <img
+              alt=""
+              className="block h-[5.06px] w-[10.13px]"
+              style={{ transform: expanded ? undefined : "rotate(180deg)" }}
+              src={asset("chevron")}
+            />
+          </button>
+        ) : (
+          <div className="flex items-center gap-[5.4px]">
+            <img alt="" className="block size-[16.883px]" src={asset("star")} />
+            <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
+          </div>
+        )}
         <button
           type="button"
           className="flex h-[29.545px] w-[59.935px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#bebec3] bg-white"
@@ -249,12 +256,17 @@ function TheaterSection({
  */
 export default function MovieSelectScreen({
   dataset = "X",
+  variant = "A",
   onSelectShowtime,
   onClose,
+  onDateChange,
 }: {
   dataset?: Dataset;
+  /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
+  variant?: "A" | "B";
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime, date: "16" | "17") => void;
   onClose?: () => void;
+  onDateChange?: (date: "16" | "17") => void;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
   const theaters = useMemo(() => buildTheaters(dataset, date), [dataset, date]);
@@ -266,7 +278,10 @@ export default function MovieSelectScreen({
 
   const changeDate = (next: "16" | "17") => {
     setDate(next);
-    setExpanded(Object.fromEntries(theaters.map((t) => [t.name, t.name === theaters[0]?.name])));
+    if (variant === "A") {
+      setExpanded(Object.fromEntries(theaters.map((t) => [t.name, t.name === theaters[0]?.name])));
+    }
+    onDateChange?.(next);
   };
 
   return (
@@ -388,8 +403,10 @@ export default function MovieSelectScreen({
           <TheaterSection
             key={theater.name}
             theater={theater}
-            expanded={expanded[theater.name] ?? false}
-            onToggle={() => setExpanded((e) => ({ ...e, [theater.name]: !e[theater.name] }))}
+            expanded={variant === "B" ? true : (expanded[theater.name] ?? false)}
+            onToggle={
+              variant === "B" ? undefined : () => setExpanded((e) => ({ ...e, [theater.name]: !e[theater.name] }))
+            }
             onSelectShowtime={(t, a, s) => onSelectShowtime?.(t, a, s, date)}
           />
         ))}

@@ -207,7 +207,7 @@ export default function PersonSelectSheet({
           </div>
         </div>
 
-        <div className="shrink-0 border-t-[0.844px] border-solid border-[#f0f0f2] px-[18.15px] pb-[20px] pt-[16px]">
+        <div className="shrink-0 border-t-[0.844px] border-solid border-[#f0f0f2] px-[18.15px] pt-[16px] pb-[calc(20px+var(--safe-b))]">
           <button
             type="button"
             disabled={!canConfirm}

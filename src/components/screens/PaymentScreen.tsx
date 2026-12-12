@@ -23,9 +23,9 @@ const DISCOUNT_OPTIONS: DiscountOption[] = [
   { id: "family", label: "중앙패밀리" },
 ];
 
-type PaymentMethodId = "joongang" | "card" | "transfer" | "easy" | "other" | "naverpay";
+export type PaymentMethodId = "joongang" | "card" | "transfer" | "easy" | "other" | "naverpay";
 
-type EasyPayProvider = "npay" | "kakaopay" | "kbpay";
+export type EasyPayProvider = "npay" | "kakaopay" | "kbpay";
 
 const EASY_PAY_PROVIDERS: EasyPayProvider[] = ["npay", "kakaopay", "kbpay"];
 
@@ -128,7 +128,7 @@ function EasyPayConfirmScreen({
   const [pointUsed, setPointUsed] = useState(false);
 
   return (
-    <div className="relative min-h-dvh w-[390px] bg-[#f4f5f7] pb-[210px]" data-name="Screen 4-3 - 간편결제 결제">
+    <div className="relative min-h-dvh w-[390px] bg-[#f4f5f7] pb-[calc(210px+var(--safe-b))]" data-name="Screen 4-3 - 간편결제 결제">
       <div className="relative h-[102.987px] w-[390px] bg-white">
         <StatusBar time="11:29" />
         <button
@@ -214,7 +214,7 @@ function EasyPayConfirmScreen({
       </div>
 
       {/* Bottom sheet */}
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[390px] rounded-t-[21.104px] bg-white px-[19.84px] pb-[28px] pt-[16px] shadow-[0px_-1px_4px_0px_rgba(0,0,0,0.08)]">
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[390px] rounded-t-[21.104px] bg-white px-[19.84px] pt-[16px] pb-[calc(28px+var(--safe-b))] shadow-[0px_-1px_4px_0px_rgba(0,0,0,0.08)]">
         <p className="text-center text-[14.351px] font-bold text-[#111]">
           머니 결제로 <span style={{ color: accent === "#ffe812" ? "#3a1d1d" : accent }}>최대 170원</span> 받아요!
         </p>
@@ -247,6 +247,10 @@ export default function PaymentScreen({
   theaterLabel = "수원/컴포트 1관(프리미어시네마EX)·2D(자막)",
   seatCountLabel = "성인 1",
   seatCount = 1,
+  variant = "A",
+  onMethodChange,
+  onProviderChange,
+  onTermsAgree,
   onBack,
   onConfirm,
 }: {
@@ -256,19 +260,34 @@ export default function PaymentScreen({
   theaterLabel?: string;
   seatCountLabel?: string;
   seatCount?: number;
+  /** 실험4(설계서 4장): A는 간편결제 필드+바텀시트, B는 3개 제공사 타일을 바로 표시. */
+  variant?: "A" | "B";
+  onMethodChange?: (method: PaymentMethodId) => void;
+  onProviderChange?: (provider: EasyPayProvider) => void;
+  /** "동의" 클릭 시 호출 — false를 반환하면 팝업만 닫고 다음 단계로 넘어가지 않는다(실험 판정용). 기본은 항상 true(메인 플로우 그대로). */
+  onTermsAgree?: (method: PaymentMethodId, provider: EasyPayProvider) => boolean;
   onBack?: () => void;
   onConfirm?: () => void;
 }) {
   const [discountTab, setDiscountTab] = useState<"coupon" | "point">("coupon");
   const [selectedDiscount, setSelectedDiscount] = useState<string | null>(null);
   const [autoApplyCoupon, setAutoApplyCoupon] = useState(false);
-  const [method, setMethod] = useState<PaymentMethodId>("easy");
-  const [easyPayProvider, setEasyPayProvider] = useState<EasyPayProvider>("npay");
+  const [method, setMethodState] = useState<PaymentMethodId>("easy");
+  const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider>("npay");
   const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
   const [agreeRequired, setAgreeRequired] = useState(true);
   const [agreeRefundPolicy, setAgreeRefundPolicy] = useState(false);
   const [showTermsAlert, setShowTermsAlert] = useState(false);
   const [step, setStep] = useState<"form" | "provider">("form");
+
+  const setMethod = (next: PaymentMethodId) => {
+    setMethodState(next);
+    onMethodChange?.(next);
+  };
+  const setEasyPayProvider = (next: EasyPayProvider) => {
+    setEasyPayProviderState(next);
+    onProviderChange?.(next);
+  };
 
   const price = seatCount * PRICE_PER_SEAT;
   const canPay = agreeRequired;
@@ -305,7 +324,7 @@ export default function PaymentScreen({
         </p>
       </div>
 
-      <div className="flex-1 pb-[75px]">
+      <div className="flex-1 pb-[calc(75px+var(--safe-b))]">
         {/* 예매정보 */}
         <div className="px-[18.15px] pt-[17px]">
           <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">{userName}님의 예매정보</p>
@@ -471,7 +490,7 @@ export default function PaymentScreen({
               type="button"
               onClick={() => {
                 setMethod("easy");
-                setShowEasyPaySheet(true);
+                if (variant === "A") setShowEasyPaySheet(true);
               }}
               className={methodCardClass("easy", method === "easy")}
             >
@@ -484,6 +503,32 @@ export default function PaymentScreen({
               기타결제
             </button>
           </div>
+
+          {/* B: 3개 제공사 타일을 간편결제 선택 즉시 바로 표시(바텀시트 없음) — 실험 4가 비교하는 그 하나의 요소. */}
+          {method === "easy" && variant === "B" ? (
+            <div className="mt-[12px] grid grid-cols-3 gap-[9.71px]">
+              {EASY_PAY_PROVIDERS.map((p) => {
+                const selected = easyPayProvider === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setEasyPayProvider(p)}
+                    className={`relative flex h-[52.76px] items-center justify-center rounded-[4.221px] border-solid bg-white ${
+                      selected ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
+                    }`}
+                  >
+                    <PayBrand provider={p} />
+                    {selected ? (
+                      <span className="absolute right-[4px] top-[4px] flex size-[14px] items-center justify-center rounded-full bg-[#5a1bd6] text-[9px] text-white">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           <button
             type="button"
@@ -579,7 +624,7 @@ export default function PaymentScreen({
         type="button"
         disabled={!canPay}
         onClick={() => setShowTermsAlert(true)}
-        className={`fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[55.292px] w-full max-w-[390px] items-center justify-center text-[16.883px] text-white ${
+        className={`fixed inset-x-0 bottom-0 z-30 mx-auto flex min-h-[55.292px] w-full max-w-[390px] items-center justify-center pb-[var(--safe-b)] text-[16.883px] text-white ${
           canPay ? "bg-[#6a10d9]" : "bg-[#cdcdd2]"
         }`}
       >
@@ -614,8 +659,9 @@ export default function PaymentScreen({
               <button
                 type="button"
                 onClick={() => {
-                  setAgreeRequired(true);
                   setShowTermsAlert(false);
+                  if (!(onTermsAgree?.(method, easyPayProvider) ?? true)) return;
+                  setAgreeRequired(true);
                   if (method === "easy") {
                     setStep("provider");
                   } else {
@@ -640,7 +686,7 @@ export default function PaymentScreen({
             className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60"
             onClick={() => setShowEasyPaySheet(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-[390px] rounded-t-[23.214px] bg-white px-[18.15px] pb-[28px] pt-[20.81px]">
+          <div className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-[390px] rounded-t-[23.214px] bg-white px-[18.15px] pt-[20.81px] pb-[calc(28px+var(--safe-b))]">
             <div className="flex items-center justify-between">
               <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">간편결제 선택</p>
               <button type="button" aria-label="닫기" onClick={() => setShowEasyPaySheet(false)} className="size-[14.35px]">

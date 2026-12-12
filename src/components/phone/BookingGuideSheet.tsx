@@ -9,7 +9,7 @@ export default function BookingGuideSheet({ theaterName, onConfirm }: { theaterN
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" data-name="예매안내 바텀시트">
       <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/50" />
-      <div className="relative mx-auto w-full max-w-[390px] rounded-t-[20px] bg-white px-[20px] pb-[26px] pt-[22px] text-left">
+      <div className="relative mx-auto w-full max-w-[390px] rounded-t-[20px] bg-white px-[20px] pt-[22px] pb-[calc(26px+var(--safe-b))] text-left">
         <p className="text-[16.039px] font-bold text-[#111]">예매안내</p>
         <p className="mt-[10px] text-[14.351px] font-bold text-[#111]">{theaterName}</p>
         <p className="mt-[8px] text-[13px] leading-[19px] text-[#444]">

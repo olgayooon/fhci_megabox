@@ -9,11 +9,11 @@ import Link from "next/link";
 export default function BottomNav() {
   return (
     <div
-      className="relative h-[93.701px] w-[390px]"
+      className="relative min-h-[93.701px] w-[390px] pb-[var(--safe-b)]"
       data-node-id="8:64"
       data-name="Navigator"
     >
-      <div className="absolute left-0 top-0 h-[93.701px] w-[390px] bg-white" />
+      <div className="absolute inset-0 w-[390px] bg-white" />
       <div className="absolute left-0 top-0 h-[0.844px] w-[390px] bg-[#e6e6e9]" />
 
       <div className="absolute left-[59.94px] top-[9.29px] h-[25.32px] w-[24.9px]">

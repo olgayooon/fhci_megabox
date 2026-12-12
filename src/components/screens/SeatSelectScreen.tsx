@@ -6,10 +6,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 import { bookedSeatIds } from "@/lib/seatOccupancy";
+import { zonePalette, type ZonePalette } from "@/lib/seatZones";
 import {
-  SMALL_HALL_SEATS, SMALL_HALL_DISABLED, SMALL_HALL_WIDTH, SMALL_HALL_HEIGHT,
-  BIG_HALL_SEATS, BIG_HALL_DISABLED, BIG_HALL_WIDTH, BIG_HALL_HEIGHT,
-  SEAT_PITCH, SEAT_SIZE, type SeatPos, type HallSize,
+  SMALL_HALL_SEATS, SMALL_HALL_DISABLED, SMALL_HALL_WIDTH, SMALL_HALL_HEIGHT, SMALL_HALL_DOORS,
+  BIG_HALL_SEATS, BIG_HALL_DISABLED, BIG_HALL_WIDTH, BIG_HALL_HEIGHT, BIG_HALL_DOORS,
+  SEAT_PITCH, SEAT_SIZE, type SeatPos, type HallSize, type DoorMarker,
 } from "@/lib/seatLayout";
 
 export type { HallSize };
@@ -25,46 +26,116 @@ const MAX_PEOPLE = 8;
 // the real layout carries no such data) so the seat chart doesn't read as
 // one flat block of identical buttons. Which seats are actually booked is
 // computed per showtime from remainingSeats/totalSeats (src/lib/seatOccupancy.ts).
-type Seat = SeatPos & { tone: "s" | "b" };
+type Seat = SeatPos;
 
 // Top-left minimap preview box, sized and padded off the reference
 // implementation's own captured `.seat-mini-view` (171px wide, with its
 // seat-dot canvas inset ~7.5px from every edge — not a flush, edge-to-edge
 // shrink of the seat canvas like a naive scale-to-fit would give).
+// Reference's captured small-hall box: 171x130.2px outer, 8px padding on
+// every edge (our own value, close to the reference's measured ~7.5px).
 const MINIMAP_BOX_WIDTH = 171;
+const MINIMAP_BOX_HEIGHT = 130.2;
 const MINIMAP_PADDING = 8;
+// The reference's purple guide box is a fixed fraction of the mini canvas
+// (40% of its width, 50% of its height) in both its small- and big-hall
+// captures, not whatever the live viewport happens to cover — see
+// updateGuideRect below for why that distinction matters.
+const GUIDE_WIDTH_FRACTION = 0.4;
+const GUIDE_HEIGHT_FRACTION = 0.5;
+
+type Zone = { rowBand: number; colBand: number; palette: ZonePalette };
+type ZoneRect = { rowBand: number; colBand: number; x: number; y: number; width: number; height: number; palette: ZonePalette };
 
 type HallConfig = {
   seats: Seat[];
   disabled: Set<string>;
+  doors: DoorMarker[];
   totalSeatCells: number;
   canvasWidth: number;
   canvasHeight: number;
   minimapScale: number;
+  minimapScaleY: number;
   minimapWidth: number;
   minimapHeight: number;
   minimapPadding: number;
   miniDot: number;
+  zoneOf: Map<string, Zone>;
+  zoneRects: ZoneRect[];
 };
 
-function buildHallConfig(seats: SeatPos[], disabled: Set<string>, width: number, height: number): HallConfig {
-  const minimapScale = (MINIMAP_BOX_WIDTH - MINIMAP_PADDING * 2) / width;
+// Groups seats sharing a (rowBand, colBand) — assigned by seatLayout.ts
+// using the reference's own aisle-aware partitions() algorithm — and takes
+// their bounding box, so the colored zone rect lines up with the real
+// hall's irregular per-row seat counts instead of a uniform grid. 실험 3의
+// B 변형(4x4 격자)이 쓴다.
+function buildZoneRects(seats: Seat[]): ZoneRect[] {
+  const bounds = new Map<string, { minX: number; maxX: number; minY: number; maxY: number }>();
+  for (const s of seats) {
+    const key = `${s.rowBand}-${s.colBand}`;
+    const b = bounds.get(key);
+    if (!b) bounds.set(key, { minX: s.x, maxX: s.x, minY: s.y, maxY: s.y });
+    else {
+      b.minX = Math.min(b.minX, s.x);
+      b.maxX = Math.max(b.maxX, s.x);
+      b.minY = Math.min(b.minY, s.y);
+      b.maxY = Math.max(b.maxY, s.y);
+    }
+  }
+  return [...bounds.entries()].map(([key, b]) => {
+    const [rowBand, colBand] = key.split("-").map(Number);
+    return {
+      rowBand,
+      colBand,
+      x: b.minX,
+      y: b.minY,
+      width: b.maxX - b.minX + SEAT_SIZE,
+      height: b.maxY - b.minY + SEAT_SIZE,
+      palette: zonePalette(rowBand, colBand),
+    };
+  });
+}
+
+// The reference's own small/big-hall captures use a noticeably *different*
+// outer box size per hall (171x130 vs 218.6x150.6 px) rather than one fixed
+// box both share — because the box is the real seat canvas scaled down by a
+// roughly constant per-axis factor, not fit to a shared constant width. We
+// calibrate that factor once off the small hall (where 171px was already
+// tuned) and reuse it for every hall, so a bigger hall naturally gets a
+// bigger minimap box instead of being squeezed into the same 171px box.
+const MINIMAP_SCALE_X = (MINIMAP_BOX_WIDTH - MINIMAP_PADDING * 2) / SMALL_HALL_WIDTH;
+const MINIMAP_SCALE_Y = (MINIMAP_BOX_HEIGHT - MINIMAP_PADDING * 2) / SMALL_HALL_HEIGHT;
+
+function buildHallConfig(
+  seats: SeatPos[],
+  disabled: Set<string>,
+  doors: DoorMarker[],
+  width: number,
+  height: number,
+): HallConfig {
   // A visible gap between neighboring mini-seat dots (reference draws each
   // dot at 3px with a 3px right margin against a ~34px seat pitch, i.e. ~9%
   // of the pitch) — reproduced at our own scale instead of a flat shrink of
   // the real seat width, so the grid reads as a grid rather than a block.
-  const miniDot = Math.max(1, SEAT_PITCH * minimapScale * 0.62);
+  const miniDot = Math.max(1, SEAT_PITCH * MINIMAP_SCALE_X * 0.62);
+  const zoneOf = new Map<string, Zone>(
+    seats.map((seat) => [seat.id, { rowBand: seat.rowBand, colBand: seat.colBand, palette: zonePalette(seat.rowBand, seat.colBand) }]),
+  );
   return {
-    seats: seats.map((s) => ({ ...s, tone: s.col % 2 === 0 ? "b" : "s" })),
+    seats,
     disabled,
+    doors,
     totalSeatCells: seats.length,
     canvasWidth: width,
     canvasHeight: height,
-    minimapScale,
-    minimapWidth: width * minimapScale + MINIMAP_PADDING * 2,
-    minimapHeight: height * minimapScale + MINIMAP_PADDING * 2,
+    minimapScale: MINIMAP_SCALE_X,
+    minimapScaleY: MINIMAP_SCALE_Y,
+    minimapWidth: width * MINIMAP_SCALE_X + MINIMAP_PADDING * 2,
+    minimapHeight: height * MINIMAP_SCALE_Y + MINIMAP_PADDING * 2,
     minimapPadding: MINIMAP_PADDING,
     miniDot,
+    zoneOf,
+    zoneRects: buildZoneRects(seats),
   };
 }
 
@@ -73,8 +144,8 @@ function buildHallConfig(seats: SeatPos[], disabled: Set<string>, width: number,
 // A5/A6, big hall O10/O11/O13/O14) are always unavailable regardless of
 // showtime.
 const HALLS: Record<HallSize, HallConfig> = {
-  small: buildHallConfig(SMALL_HALL_SEATS, SMALL_HALL_DISABLED, SMALL_HALL_WIDTH, SMALL_HALL_HEIGHT),
-  big: buildHallConfig(BIG_HALL_SEATS, BIG_HALL_DISABLED, BIG_HALL_WIDTH, BIG_HALL_HEIGHT),
+  small: buildHallConfig(SMALL_HALL_SEATS, SMALL_HALL_DISABLED, SMALL_HALL_DOORS, SMALL_HALL_WIDTH, SMALL_HALL_HEIGHT),
+  big: buildHallConfig(BIG_HALL_SEATS, BIG_HALL_DISABLED, BIG_HALL_DOORS, BIG_HALL_WIDTH, BIG_HALL_HEIGHT),
 };
 
 // Adjacent free seat in the same row, one pitch away in `direction` (+1
@@ -111,34 +182,80 @@ function findPartner(seats: Seat[], seat: Seat, bookedIds: Set<string>, selected
 }
 
 type Selection = { ids: string[]; groups: Record<string, string[]> };
-type Counts = { adult: number; teen: number; senior: number };
+export type Counts = { adult: number; teen: number; senior: number };
 
 const EMPTY_COUNTS: Counts = { adult: 0, teen: 0, senior: 0 };
 const peopleTotal = (c: Counts) => c.adult + c.teen + c.senior;
+
+/**
+ * 출입구 (entrance/exit) marker — reproduces the reference's real icon
+ * (`ico-exit-left.png`: a left-pointing arrow with a short bar past its
+ * tip, on a fully transparent background — no badge/box behind it, the
+ * PNG's own backdrop pixels are transparent, not filled), which it rotates
+ * with plain CSS for the other three sides instead of drawing four
+ * separate glyphs. We do the same here with `rotateDeg`.
+ */
+// The reference's actual PNG (ico-exit-left.png, sampled directly: its
+// opaque pixels are a flat rgb(85,85,85) — not the much lighter gray this
+// used before) is 16x22 CSS px, a tall rectangle, not square; its
+// top/bottom siblings are the same asset rotated 90°, which is exactly why
+// they come out 22x16 — the aspect ratio really does swap on rotation.
+function ExitDoorIcon({ rotateDeg, size = 16 }: { rotateDeg: number; size?: number }) {
+  const height = size * (22 / 16);
+  return (
+    <svg
+      viewBox="0 0 16 22"
+      style={{ width: size, height, transform: `rotate(${rotateDeg}deg)` }}
+    >
+      {/* Three-sided frame — the side facing the seats (here, the right
+          edge, since this base glyph is drawn for 좌측 출입구) is left
+          open, as the doorway out; the other three sides read as the
+          wall. Rotated the same way the reference rotates its own single
+          left-glyph PNG for the other sides. */}
+      <path d="M13 3H3v16h10" stroke="#555555" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11 9 6 11l5 2" stroke="#555555" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function SeatButton({
   seat,
   booked,
   selected,
   blocked,
+  disabledSeat,
+  zone,
   onToggle,
 }: {
   seat: Seat;
   booked: boolean;
   selected: boolean;
   blocked: boolean;
+  disabledSeat: boolean;
+  /** 지정하면 실험 3 B 변형처럼 예매가능 좌석을 4x4 구역 색으로 칠한다 — 기본(undefined)은 메인 플로우의 단색 회색. */
+  zone?: Zone;
   onToggle: () => void;
 }) {
-  // 예매불가 좌석: 테두리 없는 진한 회색 사각형.
-  const base = booked
-    ? "bg-[#302d2d] text-[#5c5c5c] cursor-not-allowed"
-    : selected
-      ? "bg-[#8447ff] text-white"
-      : blocked
-        ? "bg-[#aaaaaa] text-white cursor-not-allowed"
-        : seat.tone === "s"
-          ? "bg-[#a6a6a6] text-white"
-          : "border-[1.097px] border-solid border-[#e8e8e8] bg-[#454545] text-white";
+  // Matches the reference's own flat rendering exactly (no cosmetic
+  // checkerboard tone — every bookable seat is one uniform gray): 예매불가
+  // 좌석은 테두리 없는 진한 회색, 장애인석은 초록, 선택됨은 보라.
+  const style: React.CSSProperties = { left: seat.x, top: seat.y, width: SEAT_SIZE, height: SEAT_SIZE };
+  let base: string;
+  if (disabledSeat) {
+    base = "bg-[#3c9d53] text-white cursor-not-allowed";
+  } else if (booked) {
+    base = "bg-[#302d2d] text-[#5c5c5c] cursor-not-allowed";
+  } else if (selected) {
+    base = "bg-[#8447ff] text-white";
+  } else if (blocked) {
+    base = "bg-[#aaaaaa] text-white cursor-not-allowed";
+  } else if (zone) {
+    base = "border-[0.844px] border-solid text-[#999]";
+    style.background = zone.palette.seatFill;
+    style.borderColor = zone.palette.edge;
+  } else {
+    base = "bg-[#454545] text-white";
+  }
 
   return (
     <button
@@ -149,9 +266,9 @@ function SeatButton({
       aria-pressed={selected}
       data-node-id={seat.id}
       className={`absolute flex items-center justify-center rounded-[1.266px] text-[12.662px] ${base}`}
-      style={{ left: seat.x, top: seat.y, width: SEAT_SIZE, height: SEAT_SIZE }}
+      style={style}
     >
-      {booked ? null : seat.id}
+      {booked && !disabledSeat ? null : seat.id}
     </button>
   );
 }
@@ -172,34 +289,79 @@ function SeatMinimap({
   guide,
   bookedIds,
   selectedIds,
+  zoneGrid,
+  redDotSeat,
 }: {
   hall: HallConfig;
   guide: GuideRect;
   bookedIds: Set<string>;
   selectedIds: Set<string>;
+  /** 실험 3 B 변형: 고정 4x4 구역 색을 미니맵에도 그리고, 움직이는 보라 박스는 생략한다. */
+  zoneGrid?: boolean;
+  /** 실험 3 T2: 미니맵에서만 정답 좌석을 빨간 점으로 표시한다. */
+  redDotSeat?: string;
 }) {
   return (
     <div
       className="relative overflow-hidden bg-black/90"
       style={{ width: hall.minimapWidth, height: hall.minimapHeight }}
     >
-      {hall.seats.map((seat) => (
+      {zoneGrid
+        ? hall.zoneRects.map((rect) => (
+            <div
+              key={`mini-${rect.rowBand}-${rect.colBand}`}
+              className="absolute border-[0.5px]"
+              style={{
+                left: rect.x * hall.minimapScale + hall.minimapPadding,
+                top: rect.y * hall.minimapScaleY + hall.minimapPadding,
+                width: rect.width * hall.minimapScale,
+                height: rect.height * hall.minimapScaleY,
+                background: rect.palette.fill,
+                borderColor: rect.palette.edge,
+              }}
+            />
+          ))
+        : null}
+      {hall.seats.map((seat) => {
+        const isRedDot = redDotSeat === seat.id;
+        const background = isRedDot
+          ? "#ff3b30"
+          : bookedIds.has(seat.id)
+            ? "#4a4a4a"
+            : selectedIds.has(seat.id)
+              ? "#8447ff"
+              : zoneGrid
+                ? hall.zoneOf.get(seat.id)!.palette.miniFill
+                : "#f1f1f2";
+        return (
+          <div
+            key={seat.id}
+            className="absolute"
+            style={{
+              left: seat.x * hall.minimapScale + hall.minimapPadding,
+              top: seat.y * hall.minimapScaleY + hall.minimapPadding,
+              width: hall.miniDot,
+              height: hall.miniDot,
+              background,
+            }}
+          />
+        );
+      })}
+      {hall.doors.map((door) => (
         <div
-          key={seat.id}
-          className="absolute"
-          style={{
-            left: seat.x * hall.minimapScale + hall.minimapPadding,
-            top: seat.y * hall.minimapScale + hall.minimapPadding,
-            width: hall.miniDot,
-            height: hall.miniDot,
-            background: bookedIds.has(seat.id) ? "#4a4a4a" : selectedIds.has(seat.id) ? "#8447ff" : "#f1f1f2",
-          }}
-        />
+          key={door.label}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: door.x * hall.minimapScale + hall.minimapPadding, top: door.y * hall.minimapScaleY + hall.minimapPadding }}
+        >
+          <ExitDoorIcon rotateDeg={door.rotateDeg} size={6} />
+        </div>
       ))}
-      <div
-        className="pointer-events-none absolute border-[4px] border-solid border-[#8447ff]"
-        style={{ left: guide.left, top: guide.top, width: guide.width, height: guide.height }}
-      />
+      {!zoneGrid ? (
+        <div
+          className="pointer-events-none absolute border-[4px] border-solid border-[#8447ff]"
+          style={{ left: guide.left, top: guide.top, width: guide.width, height: guide.height }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -282,7 +444,7 @@ function PeopleChangeSheet({
         className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60"
         onClick={onClose}
       />
-      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-h-[80vh] w-full max-w-[390px] flex-col rounded-t-[20px] bg-white px-[18.15px] pb-[20px] pt-[18px]">
+      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-h-[80vh] w-full max-w-[390px] flex-col rounded-t-[20px] bg-white px-[18.15px] pt-[18px] pb-[calc(20px+var(--safe-b))]">
         <div className="flex items-center justify-between">
           <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">인원변경</p>
           <button type="button" aria-label="닫기" onClick={onClose} className="size-[16.883px]">
@@ -362,8 +524,12 @@ export default function SeatSelectScreen({
   initialAdult = 1,
   initialTeen = 0,
   initialSenior = 0,
+  bookedSeatOverride,
+  zoneGrid = false,
+  redDotSeat,
   onBack,
   onConfirm,
+  onSeatToggle,
 }: {
   movieTitle?: string;
   theaterLabel?: string;
@@ -376,8 +542,16 @@ export default function SeatSelectScreen({
   initialAdult?: number;
   initialTeen?: number;
   initialSenior?: number;
+  /** 지정하면 remainingSeats/totalSeats 비율 계산 대신 이 좌석 집합을 그대로 예약됨으로 쓴다(실험 2처럼 특정 좌석이 비어 있어야 하는 과제용). */
+  bookedSeatOverride?: Set<string>;
+  /** 실험 3(설계서 3장) B 변형: 움직이는 보라 뷰포트 박스 대신 고정 4x4 구역 색을 좌석판·미니맵에 칠한다. */
+  zoneGrid?: boolean;
+  /** 실험 3 T2: 미니맵에서만 정답 좌석을 빨간 점으로 표시한다. */
+  redDotSeat?: string;
   onBack?: () => void;
   onConfirm?: (seatIds: string[], counts: Counts) => void;
+  /** 클릭된 좌석(자동 짝선택된 쪽은 제외) 하나마다 호출 — 실험용 세부 로깅에만 쓴다. */
+  onSeatToggle?: (seatId: string, selected: boolean) => void;
 }) {
   const hallConfig = HALLS[hall];
   const seats = hallConfig.seats;
@@ -391,9 +565,10 @@ export default function SeatSelectScreen({
   // 비율과 무관하게 항상 예매불가로 둔다.
   const bookableSeats = useMemo(() => seats.filter((s) => !hallConfig.disabled.has(s.id)), [seats, hallConfig.disabled]);
   const bookedIds = useMemo(() => {
+    if (bookedSeatOverride) return new Set([...bookedSeatOverride, ...hallConfig.disabled]);
     const dynamic = bookedSeatIds(bookableSeats, effectiveRemainingSeats, effectiveTotalSeats, `${theaterLabel}|${showtimeLabel}`);
     return new Set([...dynamic, ...hallConfig.disabled]);
-  }, [bookableSeats, effectiveRemainingSeats, effectiveTotalSeats, theaterLabel, showtimeLabel, hallConfig.disabled]);
+  }, [bookableSeats, effectiveRemainingSeats, effectiveTotalSeats, theaterLabel, showtimeLabel, hallConfig.disabled, bookedSeatOverride]);
 
   const [counts, setCounts] = useState<Counts>({ adult: initialAdult, teen: initialTeen, senior: initialSenior });
   const [draft, setDraft] = useState<Counts>(counts);
@@ -415,21 +590,37 @@ export default function SeatSelectScreen({
 
   // Recomputes the guide rectangle without touching visibility — used on
   // mount/resize so the rect is correct the first time it's ever shown.
+  //
+  // The reference's own script (interactions.js) is explicit about this:
+  // "Captured layout values, calculated by the original from its seat map.
+  // Do not derive this rectangle from phone viewport/footer dimensions." —
+  // its guide box is a *fixed* size (40% of the mini canvas's width, 50% of
+  // its height, confirmed against both its small- and big-hall captures),
+  // not whatever fraction the live scroll container happens to be. Deriving
+  // it from clientWidth/clientHeight (as this used to) makes the box nearly
+  // fill the mini canvas whenever the visible seat area is already close to
+  // the container's size, leaving it almost no room to move. We keep the
+  // reference's fixed-fraction *size* rule, but map scroll position onto it
+  // by the actual scroll fraction (scrollLeft / maxScrollLeft) rather than
+  // the reference's hardcoded "/3" divisor, since that was calibrated to one
+  // specific capture's device width and isn't valid across our own range of
+  // phone widths.
   const updateGuideRect = useCallback(() => {
     const el = scrollRef.current;
-    const canvas = seatCanvasRef.current;
-    if (!el || !canvas) return;
+    if (!el) return;
 
     const innerWidth = hallConfig.minimapWidth - hallConfig.minimapPadding * 2;
     const innerHeight = hallConfig.minimapHeight - hallConfig.minimapPadding * 2;
-    const guideWidth = Math.min(innerWidth, el.clientWidth * hallConfig.minimapScale);
-    const guideHeight = Math.min(innerHeight, el.clientHeight * hallConfig.minimapScale);
-    const left =
-      hallConfig.minimapPadding +
-      Math.min(Math.max(0, (el.scrollLeft - canvas.offsetLeft) * hallConfig.minimapScale), innerWidth - guideWidth);
-    const top =
-      hallConfig.minimapPadding +
-      Math.min(Math.max(0, (el.scrollTop - canvas.offsetTop) * hallConfig.minimapScale), innerHeight - guideHeight);
+    const guideWidth = innerWidth * GUIDE_WIDTH_FRACTION;
+    const guideHeight = innerHeight * GUIDE_HEIGHT_FRACTION;
+
+    const maxScrollLeft = Math.max(1, el.scrollWidth - el.clientWidth);
+    const maxScrollTop = Math.max(1, el.scrollHeight - el.clientHeight);
+    const scrollFracX = Math.min(1, Math.max(0, el.scrollLeft / maxScrollLeft));
+    const scrollFracY = Math.min(1, Math.max(0, el.scrollTop / maxScrollTop));
+
+    const left = hallConfig.minimapPadding + scrollFracX * (innerWidth - guideWidth);
+    const top = hallConfig.minimapPadding + scrollFracY * (innerHeight - guideHeight);
     setGuide({ left, top, width: guideWidth, height: guideHeight });
   }, [hallConfig]);
 
@@ -464,6 +655,7 @@ export default function SeatSelectScreen({
 
   const toggleSeat = (seat: Seat) => {
     if (bookedIds.has(seat.id)) return;
+    onSeatToggle?.(seat.id, !selectedIds.has(seat.id));
 
     setSelection((prev) => {
       const prevIds = new Set(prev.ids);
@@ -563,7 +755,14 @@ export default function SeatSelectScreen({
             miniVisible ? "opacity-100" : "opacity-0"
           }`}
         >
-          <SeatMinimap hall={hallConfig} guide={guide} bookedIds={bookedIds} selectedIds={selectedIds} />
+          <SeatMinimap
+            hall={hallConfig}
+            guide={guide}
+            bookedIds={bookedIds}
+            selectedIds={selectedIds}
+            zoneGrid={zoneGrid}
+            redDotSeat={redDotSeat}
+          />
         </div>
       </div>
 
@@ -578,6 +777,35 @@ export default function SeatSelectScreen({
           />
           <p className="mt-[8px] text-center text-[26.169px] font-bold tracking-wide text-[#5c5c5c]">SCREEN</p>
           <div ref={seatCanvasRef} className="relative mt-[36px]" style={{ width: hallConfig.canvasWidth, height: hallConfig.canvasHeight }}>
+            {zoneGrid
+              ? hallConfig.zoneRects.map((rect) => (
+                  <div
+                    key={`${rect.rowBand}-${rect.colBand}`}
+                    className="absolute border"
+                    style={{
+                      left: rect.x,
+                      top: rect.y,
+                      width: rect.width,
+                      height: rect.height,
+                      background: rect.palette.fill,
+                      borderColor: rect.palette.edge,
+                    }}
+                  />
+                ))
+              : null}
+            {/* Icon only, no visible label — matches the reference, whose
+                "좌측 출입구" text is screen-reader-only content on the icon
+                element, never printed on screen. */}
+            {hallConfig.doors.map((door) => (
+              <div
+                key={door.label}
+                title={door.label}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: door.x, top: door.y }}
+              >
+                <ExitDoorIcon rotateDeg={door.rotateDeg} />
+              </div>
+            ))}
             {seats.map((seat) => (
               <SeatButton
                 key={seat.id}
@@ -585,6 +813,8 @@ export default function SeatSelectScreen({
                 booked={bookedIds.has(seat.id)}
                 selected={selectedIds.has(seat.id)}
                 blocked={isBlocked(seat)}
+                disabledSeat={hallConfig.disabled.has(seat.id)}
+                zone={zoneGrid ? hallConfig.zoneOf.get(seat.id) : undefined}
                 onToggle={() => toggleSeat(seat)}
               />
             ))}
@@ -593,7 +823,7 @@ export default function SeatSelectScreen({
       </div>
 
       {/* Bottom sheet */}
-      <div className="shrink-0 rounded-t-[12px] bg-white px-[18.15px] pb-[20px] pt-[20px]">
+      <div className="shrink-0 rounded-t-[12px] bg-white px-[18.15px] pt-[20px] pb-[calc(20px+var(--safe-b))]">
         <p className="whitespace-nowrap text-[16.039px] font-bold text-[#111]">{movieTitle}</p>
         <p className="mt-[8px] whitespace-nowrap text-[12.24px] text-[#555]">{theaterLabel}</p>
         <div className="mt-[14px] h-[0.844px] w-full bg-[#e6e6e9]" />

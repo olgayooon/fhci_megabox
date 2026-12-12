@@ -6,7 +6,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { appendRows } from "@/lib/googleSheets";
+import { callAppsScript } from "@/lib/appsScript";
 import type { LogEvent } from "@/lib/experimentLog";
 
 const KNOWN_KEYS = new Set([
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     if (!Array.isArray(body) || body.length === 0) {
       return NextResponse.json({ ok: true, written: 0 });
     }
-    await appendRows("Events", body.map(toRow));
+    await callAppsScript({ type: "append", sheet: "Events", rows: body.map(toRow) });
     return NextResponse.json({ ok: true, written: body.length });
   } catch (err) {
     console.error("[api/log]", err);
