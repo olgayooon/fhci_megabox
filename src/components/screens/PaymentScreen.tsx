@@ -41,41 +41,82 @@ const EASY_PAY_ACCENT: Record<EasyPayProvider, string> = {
   kbpay: "#ffc20e",
 };
 
-/** The small colored logo mark for an 간편결제 provider (Figma nodes 11:288-297). */
+// 말풍선 모양 카카오페이 아이콘 — 두 곳(단독 아이콘·선택 타일) 모두 같은
+// path를 쓴다.
+const KAKAO_BUBBLE_PATH =
+  "M6.5 0C2.9 0 0 2.2 0 5c0 1.8 1.2 3.4 3 4.3l-.7 2.4c-.1.3.2.5.5.3l2.8-1.9c.3 0 .6.1.9.1 3.6 0 6.5-2.2 6.5-5S10.1 0 6.5 0z";
+
+/**
+ * 로고 아이콘만(배경 색 띠 없이) — 결제 확인 화면 헤더(티켓 결제6.PNG)와
+ * 포인트 사용 행에서 쓰는 형태로, 아이콘 뒤에 "pay"/"Pay" 글자를 바로
+ * 옆에 평범하게 붙여 쓴다. 선택 타일(PayTile)의 색깔 알약 모양과는 다른
+ * 용도다.
+ */
 function PayMark({ provider }: { provider: EasyPayProvider }) {
   if (provider === "npay") {
     return (
-      <span className="flex h-[19.416px] w-[52.338px] items-center rounded-full bg-[#03db5d] pl-[6px]">
-        <span className="flex size-[15.195px] items-center justify-center rounded-full bg-white text-[9.286px] font-bold text-[#03db5d]">
-          N
-        </span>
+      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#111]">
+        <span className="text-[12px] font-bold text-white">N</span>
       </span>
     );
   }
   if (provider === "kakaopay") {
     return (
-      <span className="flex h-[19.416px] w-[48.117px] items-center rounded-full bg-[#ffe812] pl-[9px]">
-        <span className="size-[12.662px] rounded-full bg-[#111]" />
+      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#111]">
+        <svg width="13" height="11" viewBox="0 0 13 11" fill="none">
+          <path d={KAKAO_BUBBLE_PATH} fill="white" />
+        </svg>
       </span>
     );
   }
   return (
-    <span className="flex size-[16.883px] items-center justify-center rounded-[3.377px] bg-[#ffc20e] text-[6.753px] font-bold text-[#111]">
+    <span className="flex h-[16.883px] shrink-0 items-center justify-center rounded-[3.377px] bg-[#ffc20e] px-[4px] text-[8px] font-bold text-white">
       KB
     </span>
   );
 }
 
-/** Logo mark + "pay"/"KB Pay" label, as used in the 간편결제 선택 sheet and the provider confirmation screen. */
+/** 아이콘(PayMark) + "pay"/"Pay" 텍스트 — 색 띠 없이 평범하게 나란히. */
 function PayBrand({ provider, labelClassName }: { provider: EasyPayProvider; labelClassName?: string }) {
   return (
-    <span className="inline-flex items-center gap-[10px]">
+    <span className="inline-flex items-center gap-[8px]">
       <PayMark provider={provider} />
       <span className={`whitespace-nowrap font-bold text-[#111] ${labelClassName ?? "text-[15.195px]"}`}>
-        {provider === "kbpay" ? "KB Pay" : "pay"}
+        {provider === "kbpay" ? "Pay" : "pay"}
       </span>
     </span>
   );
+}
+
+/**
+ * 간편결제 선택 타일(바텀시트·변형 B 인라인 그리드)용 — 티켓 결제4.PNG처럼
+ * 네이버페이·카카오페이는 아이콘+워드마크가 한 덩어리로 색깔 있는 알약
+ * 배경 안에 들어가고, KB Pay는 색 배경 없이 작은 "KB" 배지 + "Pay" 글자만
+ * 흰 타일 위에 그대로 올라간다(참고 레포 스크린샷에 KB Pay만 색 배경이
+ * 없다).
+ */
+function PayTile({ provider }: { provider: EasyPayProvider }) {
+  if (provider === "npay") {
+    return (
+      <span className="inline-flex h-[28px] items-center gap-[6px] rounded-full bg-[#03db5d] py-[4px] pl-[4px] pr-[14px]">
+        <span className="flex size-[20px] shrink-0 items-center justify-center rounded-full bg-[#111]">
+          <span className="text-[11px] font-bold text-white">N</span>
+        </span>
+        <span className="whitespace-nowrap text-[15px] font-bold text-[#111]">pay</span>
+      </span>
+    );
+  }
+  if (provider === "kakaopay") {
+    return (
+      <span className="inline-flex h-[28px] items-center gap-[6px] rounded-full bg-[#ffe812] py-[4px] pl-[10px] pr-[14px]">
+        <svg width="14" height="12" viewBox="0 0 13 11" fill="none">
+          <path d={KAKAO_BUBBLE_PATH} fill="#111" />
+        </svg>
+        <span className="whitespace-nowrap text-[15px] font-bold text-[#111]">pay</span>
+      </span>
+    );
+  }
+  return <PayBrand provider={provider} labelClassName="text-[16px]" />;
 }
 
 function Toggle({ checked }: { checked: boolean }) {
@@ -133,7 +174,8 @@ function EasyPayConfirmScreen({
 
   return (
     <div className="relative min-h-dvh w-[390px] bg-[#f4f5f7] pb-[calc(210px+var(--safe-b))]" data-name="Screen 4-3 - 간편결제 결제">
-      <div className="relative h-[102.987px] w-[390px] bg-white">
+      {/* 티켓 결제6.PNG 기준 헤더는 흰색이 아니라 옅은 회색 띠다. */}
+      <div className="relative h-[102.987px] w-[390px] bg-[#f4f5f7]">
         <StatusBar time="11:29" />
         <button
           type="button"
@@ -145,9 +187,6 @@ function EasyPayConfirmScreen({
             <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[16.883px] text-[#111]">
-          결제하기
-        </p>
       </div>
 
       <div className="flex items-center justify-between px-[19.84px] pt-[17px]">
@@ -170,7 +209,10 @@ function EasyPayConfirmScreen({
 
       <div className="mx-[19.84px] mt-[32px] flex h-[61.623px] items-center justify-between rounded-[11.818px] bg-white px-[14px] shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]">
         <div className="flex items-center gap-[8px]">
-          <PayMark provider={provider} />
+          {/* 포인트 아이콘은 제공사 마크가 아니라 초록 원 안의 "N+" 표시 전용 아이콘(티켓 결제6.PNG). */}
+          <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#03db5d] text-[10px] font-bold text-white">
+            N+
+          </span>
           <span className="whitespace-nowrap text-[15.195px] font-bold text-[#111]">포인트</span>
         </div>
         <div className="flex items-center gap-[10px]">
@@ -219,16 +261,21 @@ function EasyPayConfirmScreen({
 
       {/* Bottom sheet */}
       <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[390px] rounded-t-[21.104px] bg-white px-[19.84px] pt-[16px] pb-[calc(28px+var(--safe-b))] shadow-[0px_-1px_4px_0px_rgba(0,0,0,0.08)]">
-        <p className="text-center text-[14.351px] font-bold text-[#111]">
+        <p className="flex items-center justify-center gap-[6px] text-center text-[14.351px] font-bold text-[#111]">
+          {/* 점선 원 안의 작은 "N+" 장식 — 티켓 결제6.PNG */}
+          <span className="flex size-[16px] shrink-0 items-center justify-center rounded-full border border-dashed border-[#03db5d] text-[8px] font-bold text-[#03db5d]">
+            N+
+          </span>
           머니 결제로 <span style={{ color: accent === "#ffe812" ? "#3a1d1d" : accent }}>최대 170원</span> 받아요!
         </p>
         <button
           type="button"
           onClick={onConfirm}
           style={{ backgroundColor: accent }}
-          className="mt-[14px] flex h-[51.916px] w-full items-center justify-center rounded-[7.597px] text-[16.883px] font-bold text-[#111]"
+          className="mt-[14px] flex h-[51.916px] w-full items-center justify-center gap-[8px] rounded-[7.597px] text-[16.883px] font-bold text-[#111]"
         >
-          동의하고 결제하기
+          <PayMark provider={provider} />
+          {provider === "npay" ? "pay" : provider === "kakaopay" ? "pay" : "Pay"} 동의하고 결제하기
         </button>
         <p className="mt-[10px] text-center text-[11.818px] text-[#8a8a8f]">
           결제 내용 확인 및 개인정보 제공에 동의합니다 <span className="text-[#222] underline">상세보기</span>
@@ -279,7 +326,9 @@ export default function PaymentScreen({
   // 간편결제가 기본 선택돼 보이지 않도록, 결제수단은 참가자가 실제로
   // 고르기 전까지 아무것도 선택되지 않은 상태(null)로 시작한다.
   const [method, setMethodState] = useState<PaymentMethodId | null>(null);
-  const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider>("npay");
+  // IMG_4612.PNG처럼 간편결제를 고른 뒤에도 제공사는 아무것도 선택 안 된
+  // 상태("간편결제 수단을 선택해주세요!")로 시작한다.
+  const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider | null>(null);
   const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
   // 약관 동의 토글도 둘 다 체크 안 된 상태로 시작한다 — 전에는
   // agreeRequired가 true로 시작해서 아무것도 안 해도 결제 가능 상태였다.
@@ -298,10 +347,21 @@ export default function PaymentScreen({
   };
 
   const price = seatCount * PRICE_PER_SEAT;
-  // 결제수단을 고르고 필수 약관에 동의해야만 결제하기가 활성화된다.
-  const canPay = method !== null && agreeRequired;
+  // 결제수단(간편결제라면 제공사까지)을 고르면 결제하기가 활성화된다 —
+  // 약관 동의는 버튼을 누른 뒤 팝업에서 처리하므로 여기서는 요구하지 않는다.
+  const canPay = method !== null && (method !== "easy" || easyPayProvider !== null);
+  // 이미 두 약관에 모두 동의해둔 상태라면 팝업을 다시 띄우지 않고 그대로 진행한다.
+  const completeCheckout = () => {
+    setAgreeRequired(true);
+    setAgreeRefundPolicy(true);
+    if (method === "easy") {
+      setStep("provider");
+    } else {
+      onConfirm?.();
+    }
+  };
 
-  if (step === "provider") {
+  if (step === "provider" && easyPayProvider) {
     return (
       <EasyPayConfirmScreen
         provider={easyPayProvider}
@@ -458,7 +518,9 @@ export default function PaymentScreen({
                     : method === "transfer"
                       ? "퀵계좌이체"
                       : method === "easy"
-                        ? EASY_PAY_LABELS[easyPayProvider]
+                        ? easyPayProvider
+                          ? EASY_PAY_LABELS[easyPayProvider]
+                          : "결제수단을 선택해주세요"
                         : method === "other"
                           ? "기타결제"
                           : "네이버페이"}
@@ -515,6 +577,24 @@ export default function PaymentScreen({
             </button>
           </div>
 
+          {/* A: 간편결제를 고르면 바텀시트를 거쳐 선택한 제공사를 보여주는
+              접힌 필드 하나만 남는다(티켓 결제4.PNG) — 아직 아무것도 안
+              골랐으면 옅은 회색 안내문구. */}
+          {method === "easy" && variant === "A" ? (
+            <button
+              type="button"
+              onClick={() => setShowEasyPaySheet(true)}
+              className="mt-[12px] flex h-[43.474px] w-full items-center justify-between rounded-[3.377px] border-[0.844px] border-solid border-[#d3d3d8] bg-white px-[11.4px]"
+            >
+              {easyPayProvider ? (
+                <PayTile provider={easyPayProvider} />
+              ) : (
+                <span className="whitespace-nowrap text-[13.5px] text-[#b0b0b5]">간편결제 수단을 선택해주세요!</span>
+              )}
+              <img alt="" className="h-[5.91px] w-[11.82px]" src={asset("chevron-right")} />
+            </button>
+          ) : null}
+
           {/* B: 3개 제공사 타일을 간편결제 선택 즉시 바로 표시(바텀시트 없음) — 실험 4가 비교하는 그 하나의 요소. */}
           {method === "easy" && variant === "B" ? (
             <div className="mt-[12px] grid grid-cols-3 gap-[9.71px]">
@@ -529,7 +609,7 @@ export default function PaymentScreen({
                       selected ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
                     }`}
                   >
-                    <PayBrand provider={p} />
+                    <PayTile provider={p} />
                     {selected ? (
                       <span className="absolute right-[4px] top-[4px] flex size-[14px] items-center justify-center rounded-full bg-[#5a1bd6] text-[9px] text-white">
                         ✓
@@ -634,7 +714,14 @@ export default function PaymentScreen({
       <button
         type="button"
         disabled={!canPay}
-        onClick={() => setShowTermsAlert(true)}
+        onClick={() => {
+          // 두 약관에 이미 동의해둔 상태면 팝업 없이 바로 진행한다.
+          if (agreeRequired && agreeRefundPolicy) {
+            completeCheckout();
+          } else {
+            setShowTermsAlert(true);
+          }
+        }}
         className={`fixed inset-x-0 bottom-0 z-30 mx-auto flex min-h-[55.292px] w-full max-w-[390px] items-center justify-center pb-[var(--safe-b)] text-[16.883px] text-white ${
           canPay ? "bg-[#6a10d9]" : "bg-[#cdcdd2]"
         }`}
@@ -671,16 +758,13 @@ export default function PaymentScreen({
                 type="button"
                 onClick={() => {
                   setShowTermsAlert(false);
-                  // canPay(결제수단 선택됨)를 통과해야만 여기 도달하므로
-                  // method는 항상 값이 있지만, 타입은 그대로 지켜본다.
+                  // canPay(결제수단 선택됨, 간편결제면 제공사까지 선택됨)를
+                  // 통과해야만 여기 도달하므로 method/easyPayProvider는
+                  // 항상 값이 있지만, 타입은 그대로 지켜본다.
                   if (!method) return;
-                  if (!(onTermsAgree?.(method, easyPayProvider) ?? true)) return;
-                  setAgreeRequired(true);
-                  if (method === "easy") {
-                    setStep("provider");
-                  } else {
-                    onConfirm?.();
-                  }
+                  if (method === "easy" && !easyPayProvider) return;
+                  if (!(onTermsAgree?.(method, easyPayProvider ?? "npay") ?? true)) return;
+                  completeCheckout();
                 }}
                 className="flex h-[47.273px] w-[139.708px] items-center justify-center rounded-full bg-[#d3d3d6] text-[16.039px] font-medium text-[#111]"
               >
@@ -722,7 +806,7 @@ export default function PaymentScreen({
                     easyPayProvider === p ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
                   }`}
                 >
-                  <PayBrand provider={p} />
+                  <PayTile provider={p} />
                 </button>
               ))}
             </div>
