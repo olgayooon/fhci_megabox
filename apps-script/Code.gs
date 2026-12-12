@@ -109,15 +109,21 @@ function buildSummary() {
     var participantNo = row[idx["participant_no"]];
     var experiment = row[idx["experiment"]];
     var versionOrder = row[idx["version_order"]];
+    // 실험 3처럼 한 실험 안에 과제(T1/T2)가 둘 이상이면 version_order만으로는
+    // "화면 1/화면 2"가 어느 과제 소속인지 구분이 안 돼, 서로 다른 과제의
+    // 행이 한 줄로 합쳐지는 문제가 있었다(2026-12 수정) — task_id도 키에
+    // 포함해 과제별로 반드시 따로 집계한다.
+    var taskId = row[idx["task_id"]];
     // intake/최종 설문처럼 특정 실험·화면에 속하지 않는 행은 요약 대상이 아니다.
     if (participantNo === "" || !experiment || versionOrder === "") continue;
 
-    var key = participantNo + "|" + experiment + "|" + versionOrder;
+    var key = participantNo + "|" + experiment + "|" + taskId + "|" + versionOrder;
     if (!records[key]) {
       records[key] = {
         participantNo: participantNo,
         group: row[idx["group"]],
         experiment: experiment,
+        taskId: taskId,
         version: row[idx["version"]],
         versionOrder: versionOrder,
         dataset: row[idx["dataset"]],
@@ -152,6 +158,7 @@ function buildSummary() {
     var rb = records[b];
     if (ra.participantNo !== rb.participantNo) return ra.participantNo - rb.participantNo;
     if (ra.experiment !== rb.experiment) return ra.experiment < rb.experiment ? -1 : 1;
+    if (ra.taskId !== rb.taskId) return ra.taskId < rb.taskId ? -1 : 1;
     return ra.versionOrder - rb.versionOrder;
   });
 
@@ -160,6 +167,7 @@ function buildSummary() {
       "participant_no",
       "group",
       "experiment",
+      "task_id",
       "version",
       "version_order",
       "dataset",
@@ -176,6 +184,7 @@ function buildSummary() {
       rec.participantNo,
       rec.group,
       rec.experiment,
+      rec.taskId,
       rec.version,
       rec.versionOrder,
       rec.dataset,

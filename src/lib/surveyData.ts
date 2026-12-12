@@ -229,8 +229,35 @@ export const EXP3_SURVEY: ExperimentSurveySchema = {
     },
   ],
   comparison: [
-    { id: "preferred_screen", type: "preference", text: "어느 화면이 더 편했나요?", options: [...PREF_OPTIONS] },
-    { id: "other_feedback", type: "text", text: "불편했던 점이나 이유를 자유롭게 적어 주세요." },
+    { id: "preferred_screen", type: "preference", text: "조금이라도 더 편했던 화면을 골라주세요.", options: [...PREF_OPTIONS] },
+    {
+      id: "preferred_screen_reasons",
+      type: "multiChoice",
+      text: "그 화면이 편했던 이유를 모두 골라주세요.",
+      options: [
+        "지금 보고 있는 부분이 전체 중 어디인지 알기 쉬웠다.",
+        "좌석의 예매 상태(선택 가능 / 이미 예매됨)를 구분하기 쉬웠다.",
+        "미니맵을 보고 원하는 좌석을 찾기 쉬웠다.",
+        "탐색 중인 자리가 상영관에서 어느 쪽(앞뒤, 좌우)인지 알기 쉬웠다.",
+        "기타",
+      ],
+      showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
+    },
+    {
+      id: "other_screen_discomforts",
+      type: "multiChoice",
+      text: "다른 화면에서 불편했던 점을 모두 골라주세요.",
+      options: [
+        "화면이 복잡해 보였다.",
+        "원하는 좌석을 찾느라 화면을 많이 움직였다.",
+        "미니맵 표기가 무슨 뜻인지 헷갈렸다.",
+        "화면을 움직일 때마다 미니맵을 다시 확인해야 했다.",
+        "전체 뷰의 표시와 실제로 보이는 좌석 위치가 잘 맞지 않았다.",
+        "특별히 불편한 점은 없었다.",
+        "기타",
+      ],
+      showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
+    },
   ],
 };
 
@@ -292,6 +319,7 @@ export const EXP4_SURVEY: ExperimentSurveySchema = {
       type: "choice",
       text: "그렇게 선택한 이유는 무엇입니까?",
       options: ["원하는 결제 수단을 더 빨리 찾을 수 있어서", "결제 수단이 더 예상하기 쉬운 곳에 위치해 있어서", "손가락을 덜 움직여도 돼서"],
+      showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
     },
     {
       id: "usual_payment_method",
