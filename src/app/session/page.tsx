@@ -32,10 +32,10 @@ const EXPERIMENTS: { key: ExperimentKey; title: string; tasks: TaskId[]; hasData
   { key: "exp1", title: "실험 1 · 선호극장", tasks: ["T1"], hasDataset: true },
   { key: "exp2", title: "실험 2 · 예매안내", tasks: ["T1"], hasDataset: true },
   { key: "exp3", title: "실험 3 · 좌석선택", tasks: ["T1", "T2"], hasDataset: true },
-  { key: "exp4", title: "실험 4 · 간편결제", tasks: ["T1", "T2", "T3"], hasDataset: false },
+  { key: "exp4", title: "실험 4 · 간편결제", tasks: ["T1"], hasDataset: false },
 ];
 
-type Phase = "start" | "intake" | "intro" | "task" | "transition" | "survey" | "finalSurvey" | "complete";
+type Phase = "start" | "intake" | "intro" | "task" | "transition" | "survey" | "sessionEnd" | "finalSurvey" | "complete";
 
 function meta(expKey?: string) {
   return { experiment: expKey ?? "session", version: "-" };
@@ -172,7 +172,7 @@ export default function SessionPage() {
     if (expIndex + 1 < EXPERIMENTS.length) {
       beginExperiment(expIndex + 1);
     } else {
-      setPhase("finalSurvey");
+      setPhase("sessionEnd");
     }
   };
 
@@ -181,6 +181,15 @@ export default function SessionPage() {
       <PhoneFrame>
         <div className="flex h-dvh w-full flex-col items-center justify-center gap-[18px] bg-white px-[28px] text-center">
           <p className="text-[16.039px] font-bold text-[#111]">실험 안내 및 동의</p>
+          <p className="text-[12.24px] leading-[19px] text-[#888]">
+            안녕하세요. 저희는 <strong className="text-[#444]">서강대학교 Art&amp;Technology학과</strong>
+            <br />
+            Foundations of Human-Computer Interaction 수업의
+            <br />
+            파이널 프로젝트로, 메가박스 모바일 앱의
+            <br />
+            사용성 개선을 위한 실험을 진행하고 있습니다.
+          </p>
           <p className="text-[13.506px] leading-[21px] text-[#444]">
             이 실험은 메가박스 모바일 앱의 예매 화면을 재현한
             <br />
@@ -238,11 +247,21 @@ export default function SessionPage() {
       <PhoneFrame>
         <SurveyScreen
           title="참가자 정보"
-          intro="실험을 시작하기 전에 몇 가지만 여쭤볼게요."
+          intro="본 설문 진행에 앞서 간단한 기본 정보에 응답해 주시기 바랍니다."
           sections={[{ label: "", questions: INTAKE_QUESTIONS }]}
           submitLabel="실험 시작"
           onSubmit={(answers) => {
             logEvent({ ...meta("intake"), participantNo: identity.participantNo, group: identity.group, viewport: viewportTag() }, "intake_survey_done", 0, { answers });
+            // 연락처는 detail_json 안에만 묻히지 않도록 Participants 탭의
+            // 해당 참가자 행(contact 열)에도 바로 적어 넣는다.
+            const contact = answers.contact;
+            if (typeof contact === "string" && contact.trim()) {
+              fetch("/api/participant-contact", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ participantNo: identity.participantNo, contact }),
+              }).catch(() => {});
+            }
             beginExperiment(0);
           }}
         />
@@ -323,12 +342,34 @@ export default function SessionPage() {
     );
   }
 
+  if (phase === "sessionEnd") {
+    return (
+      <PhoneFrame>
+        <CenterCard
+          title="실험 종료 안내"
+          body={
+            <>
+              4개 실험을 모두 완료하셨습니다.
+              <br />
+              <strong className="text-[#6519dc]">소중한 시간을 내어 참여해 주셔서 감사합니다.</strong>
+              <br />
+              <br />
+              마지막으로 짧은 마무리 설문에 응답해 주세요.
+            </>
+          }
+          cta="마무리 설문 시작"
+          onCta={() => setPhase("finalSurvey")}
+        />
+      </PhoneFrame>
+    );
+  }
+
   if (phase === "finalSurvey") {
     return (
       <PhoneFrame>
         <SurveyScreen
           title="마무리 설문"
-          intro="지금까지 4개 실험을 모두 완료했습니다. 마지막으로 몇 가지만 더 여쭤볼게요."
+          intro="지금까지 4개 실험을 모두 완료했습니다. 소중한 참여에 다시 한번 감사드리며, 마지막으로 몇 가지만 더 여쭤볼게요."
           sections={[{ label: "", questions: FINAL_SURVEY_QUESTIONS }]}
           submitLabel="완료"
           onSubmit={(answers) => {
@@ -364,7 +405,7 @@ export default function SessionPage() {
       {exp.key === "exp1" ? <TheaterToggleTask {...common} /> : null}
       {exp.key === "exp2" ? <BookingGuideTask {...common} /> : null}
       {exp.key === "exp3" ? <SeatGridTask {...common} task={task as "T1" | "T2"} /> : null}
-      {exp.key === "exp4" ? <PaymentMethodTask {...common} task={task} dataset={undefined} /> : null}
+      {exp.key === "exp4" ? <PaymentMethodTask {...common} dataset={undefined} /> : null}
     </PhoneFrame>
   );
 }

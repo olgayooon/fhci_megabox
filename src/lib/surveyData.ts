@@ -242,7 +242,11 @@ export const EXP4_SURVEY: ExperimentSurveySchema = {
 // ---------------------------------------------------------------------------
 export const FINAL_SURVEY_QUESTIONS: SurveyQuestion[] = [
   { id: "overall_thoughts", type: "text", text: "오늘 실험에 대한 전체적인 소감이나 의견을 자유롭게 남겨 주세요." },
-  { id: "interview_willingness", type: "yesno", text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요?" },
+  {
+    id: "interview_willingness",
+    type: "yesno",
+    text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요? (참여 의향이 있으시면, 필요한 경우 앞서 입력해 주신 연락처로 연락드리겠습니다.)",
+  },
 ];
 
 export function surveyFor(experiment: "exp1" | "exp2" | "exp3" | "exp4"): ExperimentSurveySchema {

@@ -16,6 +16,13 @@
  *   6. 처음 배포 시 "승인 필요" 화면이 뜨면, 본인 계정으로 "고급 → 이동"을
  *      눌러 이 스크립트가 본인 시트에 접근하도록 한 번 승인한다.
  *
+ * 참가자 연락처를 Participants에 저장(2026-12):
+ *   - Participants 탭 헤더(1행) D열에 "contact"라고 한 칸 추가해 두면,
+ *     참가자 정보 설문에서 입력한 이메일/전화번호가 Events의 detail_json
+ *     뿐 아니라 이 D열에도 그대로 들어간다(아래 doPost의 "update_contact"
+ *     분기). 이미 배포된 .../exec URL은 그대로 쓰면 되고, Code.gs 내용만
+ *     바꿔 저장하면 적용된다.
+ *
  * 그 뒤로는 /api/participant, /api/log 라우트가 이 웹앱 URL에 POST만 보내면
  * 된다 — JSON 키, 서비스 계정, GCP 프로젝트, 결제 계정 전부 필요 없다.
  *
@@ -218,6 +225,29 @@ function doPost(e) {
       sheet.appendRow(row);
     });
     return respond({ ok: true, written: rows.length });
+  }
+
+  // 참가자 정보 설문(연락처)은 /api/participant로 참가자 번호를 받은 뒤에야
+  // 입력되므로, Participants 탭에 이미 추가된 그 행을 참가자 번호로 찾아서
+  // "contact" 열(D열)에 덧써 넣는다. D열(헤더 "contact")은 시트에 미리
+  // 추가해 둬야 한다.
+  if (body.type === "update_contact") {
+    var lock2 = LockService.getScriptLock();
+    lock2.waitLock(30000);
+    try {
+      var participants = ss.getSheetByName("Participants");
+      if (!participants) return respond({ error: "unknown_sheet" });
+      var lastRow = participants.getLastRow();
+      for (var r2 = 2; r2 <= lastRow; r2++) {
+        if (participants.getRange(r2, 1).getValue() === body.participantNo) {
+          participants.getRange(r2, 4).setValue(body.contact || "");
+          return respond({ ok: true });
+        }
+      }
+      return respond({ error: "participant_not_found" });
+    } finally {
+      lock2.releaseLock();
+    }
   }
 
   return respond({ error: "unknown_type" });

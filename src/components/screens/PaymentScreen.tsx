@@ -302,6 +302,7 @@ export default function PaymentScreen({
   onMethodChange,
   onProviderChange,
   onTermsAgree,
+  bypassProviderConfirm = false,
   onBack,
   onConfirm,
 }: {
@@ -315,8 +316,10 @@ export default function PaymentScreen({
   variant?: "A" | "B";
   onMethodChange?: (method: PaymentMethodId) => void;
   onProviderChange?: (provider: EasyPayProvider) => void;
-  /** "동의" 클릭 시 호출 — false를 반환하면 팝업만 닫고 다음 단계로 넘어가지 않는다(실험 판정용). 기본은 항상 true(메인 플로우 그대로). */
+  /** 최종 결제하기 클릭 시 호출 — false를 반환하면 그 자리에 머물고 다음 단계로 넘어가지 않는다(실험 판정용). 기본은 항상 true(메인 플로우 그대로). */
   onTermsAgree?: (method: PaymentMethodId, provider: EasyPayProvider) => boolean;
+  /** 실험4(설계서 4.3): 간편결제라도 네이버페이 확인화면(EasyPayConfirmScreen)으로 넘어가지 않고 그 자리에서 바로 완료 처리한다. 기본은 false(메인 플로우 그대로 confirmed 화면을 보여줌). */
+  bypassProviderConfirm?: boolean;
   onBack?: () => void;
   onConfirm?: () => void;
 }) {
@@ -357,7 +360,7 @@ export default function PaymentScreen({
     // exp4처럼 간편결제 제공사 정답 여부를 여기서 검증하는 호출부가 있으면
     // 그 결과를 따르고, 없으면(메인 플로우) 그냥 통과시킨다.
     if (!(onTermsAgree?.(method, easyPayProvider ?? "npay") ?? true)) return;
-    if (method === "easy") {
+    if (method === "easy" && !bypassProviderConfirm) {
       setStep("provider");
     } else {
       onConfirm?.();
