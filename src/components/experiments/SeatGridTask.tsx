@@ -18,54 +18,73 @@ type Dataset = "X" | "Y";
 // (전에는 T1만 "가운데 세로줄에서 유일하게 빈 자리 찾기"로 달랐다).
 // 소형관(T1)은 2사분면(좌상단: A~F행, 1~8열)에서, 대형관(T2)은 4사분면
 // (우하단: I~O행, 12~23열)에서 각각 정답을 찾는다.
-// 좌석선택 화면의 isBlocked()는 "짝 잃은 좌석 방지"를 위해 홀수 열
-// 좌석 옆에 빈 좌석이 있으면 선택을 막는다(1인 과제에도 동일 적용) —
-// 그 공용 로직을 건드리지 않고, 정답 좌석을 항상 짝수 열로만 둬서
-// 이 차단에 걸리지 않게 한다.
+//
+// 파일럿 피드백(2026-12-13): 1인 과제는 선택을 시작하기 전부터 "남은 인원
+// 1명" 상태라서, 좌석선택 화면의 isBlocked()("짝 잃은 좌석 방지": 혼자
+// 앉으면 옆자리가 고립되는 좌석을 미리 막음)가 화면 전체에서 즉시 작동해
+// 화면이 지나치게 복잡해 보였다. 그래서 과제 인원을 2명으로 올렸다 — 남은
+// 인원이 2명일 때는 이 차단이 걸리지 않고(remaining===1일 때만 동작),
+// 정답 좌석을 클릭하면 findPartner()가 바로 옆 좌석을 자동으로 짝지어
+// 선택해 주므로(실제 메가박스 앱과 동일한 동작) 참가자는 여전히 빨간
+// 점이 찍힌 좌석 하나만 찾아 누르면 된다. 짝 좌석은 실제 좌석 배치와
+// occupied 패턴으로 한 번 시뮬레이션해 확정한 값이라 임의로 바꾸지 않는다.
 const TASK_T1_ANSWER: Record<Dataset, string> = { X: "C2", Y: "C6" };
+const TASK_T1_PARTNER: Record<Dataset, string> = { X: "C3", Y: "C5" };
 
 function taskT1(dataset: Dataset) {
   const answerSeat = TASK_T1_ANSWER[dataset];
+  const partnerSeat = TASK_T1_PARTNER[dataset];
   const occupied = new Set(
     SMALL_HALL_SEATS.filter(
-      (s) => (s.row.charCodeAt(0) * 7 + s.col) % 5 === 0 && s.id !== answerSeat && !SMALL_HALL_DISABLED.has(s.id),
+      (s) =>
+        (s.row.charCodeAt(0) * 7 + s.col) % 5 === 0 &&
+        s.id !== answerSeat &&
+        s.id !== partnerSeat &&
+        !SMALL_HALL_DISABLED.has(s.id),
     ).map((s) => s.id),
   );
   return {
     hall: "small" as const,
-    people: 1,
+    people: 2,
     prompt: (
       <>
         왼쪽 위 전체 뷰에 <strong className="text-[#ff3b30]">빨간색으로 표시된 좌석</strong>을 찾아 선택하세요.
       </>
     ),
     occupied,
-    answer: new Set([answerSeat]),
+    answer: new Set([answerSeat, partnerSeat]),
     redDotSeat: answerSeat,
   };
 }
 
 const TASK_T2_ANSWER: Record<Dataset, string> = { X: "K20", Y: "L16" };
+const TASK_T2_PARTNER: Record<Dataset, string> = { X: "K19", Y: "L17" };
 
 function taskT2(dataset: Dataset) {
   const answerSeat = TASK_T2_ANSWER[dataset];
+  const partnerSeat = TASK_T2_PARTNER[dataset];
   // A modest, deterministic occupancy pattern so the hall doesn't look
-  // empty; the answer seat and 장애인석 are always left out of it.
+  // empty; the answer seat, its auto-paired partner, and 장애인석 are
+  // always left out of it.
   const occupied = new Set(
-    BIG_HALL_SEATS.filter((s) => (s.row.charCodeAt(0) * 7 + s.col) % 5 === 0 && s.id !== answerSeat && !BIG_HALL_DISABLED.has(s.id)).map(
-      (s) => s.id,
-    ),
+    BIG_HALL_SEATS.filter(
+      (s) =>
+        (s.row.charCodeAt(0) * 7 + s.col) % 5 === 0 &&
+        s.id !== answerSeat &&
+        s.id !== partnerSeat &&
+        !BIG_HALL_DISABLED.has(s.id),
+    ).map((s) => s.id),
   );
   return {
     hall: "big" as const,
-    people: 1,
+    people: 2,
     prompt: (
       <>
         왼쪽 위 전체 뷰에 <strong className="text-[#ff3b30]">빨간색으로 표시된 좌석</strong>을 찾아 선택하세요.
       </>
     ),
     occupied,
-    answer: new Set([answerSeat]),
+    answer: new Set([answerSeat, partnerSeat]),
     redDotSeat: answerSeat,
   };
 }
@@ -92,7 +111,8 @@ type Step = "intro" | "active" | "done";
  * 자동으로 함께 반영됨) — zoneGrid prop 하나만 다르게 넘겨서 A(움직이는
  * 보라 뷰포트 박스)/B(고정 4x4 구역 색)를 가른다. Task는 T1(소형관, 2사분면
  * 좌상단에서 미니맵이 빨갛게 표시하는 좌석 찾기) 또는 T2(대형관, 4사분면
- * 우하단에서 미니맵이 빨갛게 표시하는 좌석 찾기) — 둘 다 성인 1명.
+ * 우하단에서 미니맵이 빨갛게 표시하는 좌석 찾기) — 둘 다 성인 2명(빨간
+ * 점이 찍힌 좌석을 누르면 옆 좌석이 자동으로 짝지어 선택된다).
  */
 export default function SeatGridTask({
   variant,

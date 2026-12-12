@@ -211,9 +211,22 @@ export const EXP2_SURVEY: ExperimentSurveySchema = {
 // ---------------------------------------------------------------------------
 export const EXP3_SURVEY: ExperimentSurveySchema = {
   perScreen: [
-    { id: "location_confidence", type: "likert7", text: "고른 좌석이 관 안에서 어디쯤인지 확신했다.", lowLabel: "전혀 아니다", highLabel: "매우 그렇다", tag: "위치 파악 확신" },
-    { id: "overall_location_clarity", type: "likert7", text: "지금 화면에 보이는 좌석이 관 전체에서 어디인지 알기 쉬웠다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "위치 파악 용이성" },
-    { id: "minimap_helpfulness", type: "likert7", text: "왼쪽 위 전체 뷰가 자리를 찾는 데 도움이 됐다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "전체 뷰의 유용성" },
+    {
+      id: "target_seat_findability",
+      type: "likert7",
+      text: "과제로 제시된 좌석이 상영관 전체에서 어디쯤 있는지 쉽게 찾을 수 있었다.",
+      lowLabel: AGREE_LOW,
+      highLabel: AGREE_HIGH,
+      tag: "과제 좌석 위치 파악 용이성",
+    },
+    {
+      id: "chosen_seat_confidence",
+      type: "likert7",
+      text: "내가 선택한 좌석이 상영관 전체에서 어디쯤 있는지 확실히 알 수 있었다.",
+      lowLabel: AGREE_LOW,
+      highLabel: AGREE_HIGH,
+      tag: "선택 좌석 위치 확신",
+    },
   ],
   comparison: [
     { id: "preferred_screen", type: "preference", text: "어느 화면이 더 편했나요?", options: [...PREF_OPTIONS] },
