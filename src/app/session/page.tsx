@@ -253,8 +253,11 @@ export default function SessionPage() {
           onSubmit={(answers) => {
             logEvent({ ...meta("intake"), participantNo: identity.participantNo, group: identity.group, viewport: viewportTag() }, "intake_survey_done", 0, { answers });
             // 연락처는 detail_json 안에만 묻히지 않도록 Participants 탭의
-            // 해당 참가자 행(contact 열)에도 바로 적어 넣는다.
-            const contact = answers.contact;
+            // 해당 참가자 행(contact 열)에도 바로 적어 넣는다. SurveyScreen이
+            // 답변 키를 문항 id 그대로가 아니라 "s{섹션 인덱스}.{문항 id}"로
+            // 저장하므로(keyFor), 여기 섹션이 1개(s0)뿐인 참가자 정보
+            // 설문에서는 항상 "s0.contact"로 들어온다.
+            const contact = answers["s0.contact"];
             if (typeof contact === "string" && contact.trim()) {
               fetch("/api/participant-contact", {
                 method: "POST",
