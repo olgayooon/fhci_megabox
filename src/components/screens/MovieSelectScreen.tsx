@@ -92,10 +92,12 @@ const DATES: { day: string; label: string; color: string }[] = [
 ];
 
 // scaleSeatCounts=false면 experiment1Data.ts의 원본 숫자(171/148/120/200/96
-// 기준)를 그대로 보여준다 — 실험 1의 정답 판정(answerFor, "잔여 10석 이상")이
-// 바로 이 원본 숫자를 기준으로 하므로, 화면에 보이는 숫자와 판정 기준이
-// 어긋나지 않으려면 실험 플로우에서는 재스케일하면 안 된다. 메인 플로우는
-// 기본값(true)대로 실제 좌석판(210/342석) 기준으로 계속 재스케일한다.
+// 기준)를 그대로 보여준다 — 지금은 쓰지 않지만(모든 화면이 기본값 true로
+// 실제 좌석판 기준 숫자를 보여줌) 필요하면 다시 끌 수 있도록 남겨둔다.
+// 실험 1(TheaterToggleTask)의 정답 판정 기준(ANSWER_THRESHOLD)은 이 재스케일
+// 이후의 숫자(실제 소형관 210석·대형관 342석 기준)에 맞춰 따로 잡혀 있다 —
+// experiment1Data.ts의 answerFor()가 쓰던 원본 수치 기준 "10석 이상"은
+// 더 이상 쓰지 않는다.
 function buildTheaters(dataset: Dataset, date: "16" | "17", scaleSeatCounts: boolean): Theater[] {
   const data = theatersFor(dataset);
   return data.map((t, i) => ({

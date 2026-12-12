@@ -97,13 +97,3 @@ export function isEvening(time: string) {
   const mins = toMinutes(time);
   return mins >= 17 * 60 && mins <= 22 * 60;
 }
-
-/** The one 12/17 저녁 회차 with remaining >= 10 seats — the task's answer. */
-export function answerFor(dataset: Dataset): { theaterIndex: number; time: string } {
-  const theaters = theatersFor(dataset);
-  for (let i = 0; i < theaters.length; i++) {
-    const hit = theaters[i].d17.find((s) => isEvening(s.time) && typeof s.remaining === "number" && s.remaining >= 10);
-    if (hit) return { theaterIndex: i, time: hit.time };
-  }
-  throw new Error("no answer showtime found in dataset");
-}

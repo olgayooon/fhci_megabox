@@ -7,17 +7,21 @@ import BlockedPopup from "@/components/experiments/BlockedPopup";
 import TaskPromptButton from "@/components/experiments/TaskPromptButton";
 import MovieSelectScreen, { type Theater, type Auditorium, type Showtime } from "@/components/screens/MovieSelectScreen";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
-import { answerFor, type Dataset } from "@/lib/experiment1Data";
+import { isEvening, type Dataset } from "@/lib/experiment1Data";
 import { viewportTag } from "@/lib/sessionAssignment";
 
 type Variant = "A" | "B";
 
-const TASK_PROMPT =
-  "어벤져스: 둠스데이를 12/16(수) 저녁(17~22시)에 보려고 합니다. 선호 극장 5곳 중 잔여 좌석이 10석 이상인 회차를 찾아 선택하세요. 없으면 12/17(목)에서 찾아주세요.";
+// 화면에는 메인 플로우와 같은 실제 좌석판 기준 숫자(소형관 210석·대형관
+// 342석)가 뜬다(scaleSeatCounts, 기본값 true) — 설계서 1.4의 원본 수치(171
+// 등 기준 "10석 이상")를 그대로 쓰면 화면 숫자와 기준이 어긋나므로, 그
+// 숫자 체계에 맞춰 기준을 다시 잡았다: 두 세트 모두 12/16에는 해당하는
+// 회차가 없고(최대 17석), 12/17에는 정확히 한 회차만 25석을 넘는다
+// (세트 X: 안양일번가 19:40, 39석 / 세트 Y: 시흥배곧 20:30, 39석) — 설계서가
+// 의도한 "유일한 정답" 조건을 그대로 유지한다.
+const ANSWER_THRESHOLD = 25;
 
-// MovieSelectScreen 내부의 THEATER_NAMES와 같은 순서 — 콜백으로 돌아오는
-// theater.name을 answerFor()의 theaterIndex로 되돌리기 위해 필요하다.
-const THEATER_NAMES = ["광명AK플라자", "광명소하", "금정AK플라자", "안양일번가", "시흥배곧"];
+const TASK_PROMPT = `어벤져스: 둠스데이를 12/16(수) 저녁(17~22시)에 보려고 합니다. 선호 극장 5곳 중 잔여 좌석이 ${ANSWER_THRESHOLD}석 이상인 회차를 찾아 선택하세요. 없으면 12/17(목)에서 찾아주세요.`;
 
 /**
  * Experiment 1 — 선호극장 토글 개선 (설계서 1장). 메인 플로우의
@@ -54,8 +58,6 @@ export default function TheaterToggleTask({
     taskId: "T1",
     viewport: viewportTag(),
   };
-  const answer = answerFor(dataset);
-
   const [step, setStep] = useState<"intro" | "active" | "done">("intro");
   const [blocked, setBlocked] = useState(false);
 
@@ -80,10 +82,9 @@ export default function TheaterToggleTask({
 
   const handleSelectShowtime = (theater: Theater, _auditorium: Auditorium, slot: Showtime, date: "16" | "17") => {
     if (step !== "active") return;
-    const theaterIndex = THEATER_NAMES.indexOf(theater.name);
-    const correct = date === "17" && theaterIndex === answer.theaterIndex && slot.time === answer.time;
+    const correct = date === "17" && !slot.soldout && isEvening(slot.time) && slot.available >= ANSWER_THRESHOLD;
     const result = slot.soldout ? "soldout" : correct ? "correct" : "wrong";
-    logEvent(ctx, "showtime_select", elapsed(), { result, theater: theater.name, time: slot.time, date });
+    logEvent(ctx, "showtime_select", elapsed(), { result, theater: theater.name, time: slot.time, date, available: slot.available });
     if (correct) {
       setStep("done");
       return;
@@ -135,7 +136,6 @@ export default function TheaterToggleTask({
       <MovieSelectScreen
         dataset={dataset}
         variant={variant}
-        scaleSeatCounts={false}
         onDateChange={handleDateChange}
         onSelectShowtime={handleSelectShowtime}
         onClose={() => blockedClick("close")}
