@@ -21,6 +21,18 @@ export type Group = "1" | "2";
 const PARTICIPANT_NO_KEY = "megabox_exp_participant_no";
 const GROUP_KEY = "megabox_exp_group";
 
+/**
+ * 같은 기기/브라우저로 여러 번 테스트할 때, 저장된 참가자 번호가 계속
+ * 재사용되는 바람에 Participants 탭에 새 행이 안 생기는 문제를 피하려면
+ * 다음 테스트 전에 이걸 호출해 캐시를 지워야 한다(/session?reset=1 로
+ * 접속하면 자동으로 호출된다).
+ */
+export function clearStoredIdentity() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(PARTICIPANT_NO_KEY);
+  window.localStorage.removeItem(GROUP_KEY);
+}
+
 export async function assignParticipant(forceGroup?: Group): Promise<{ participantNo: number; group: Group }> {
   if (typeof window === "undefined") return { participantNo: 1, group: forceGroup ?? "1" };
 

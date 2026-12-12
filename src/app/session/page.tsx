@@ -23,7 +23,7 @@ import SeatGridTask from "@/components/experiments/SeatGridTask";
 import PaymentMethodTask from "@/components/experiments/PaymentMethodTask";
 import SurveyScreen from "@/components/experiments/SurveyScreen";
 import { logEvent } from "@/lib/experimentLog";
-import { assignParticipant, datasetForAttempt, versionsFor, viewportTag, type ExperimentKey } from "@/lib/sessionAssignment";
+import { assignParticipant, clearStoredIdentity, datasetForAttempt, versionsFor, viewportTag, type ExperimentKey } from "@/lib/sessionAssignment";
 import { INTAKE_QUESTIONS, FINAL_SURVEY_QUESTIONS, surveyFor, shuffle, type Answer } from "@/lib/surveyData";
 
 type TaskId = "T1" | "T2" | "T3";
@@ -107,6 +107,12 @@ export default function SessionPage() {
   useEffect(() => {
     if (phase === "start" && !identity) {
       let cancelled = false;
+      // 같은 기기로 반복 테스트할 때 캐시된 참가자 번호를 계속 재사용해
+      // Participants 탭에 새 행이 안 생기는 문제를 피하려고, URL에
+      // ?reset=1을 붙이면 캐시를 지우고 서버에 새로 배정을 요청한다.
+      if (new URLSearchParams(window.location.search).get("reset") === "1") {
+        clearStoredIdentity();
+      }
       assignParticipant().then((assigned) => {
         if (cancelled) return;
         setIdentity(assigned);
