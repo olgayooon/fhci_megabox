@@ -183,7 +183,7 @@ export default function SeatGridTask({
               <button
                 type="button"
                 onClick={startTask}
-                className="mt-[22px] flex h-[49px] w-full items-center justify-center rounded-full bg-[#660ed8] text-[16.039px] font-bold text-white"
+                className="mt-[22px] flex h-[49px] w-full items-center justify-center rounded-full bg-[#6519dc] text-[16.039px] font-bold text-white"
               >
                 시작
               </button>
@@ -195,8 +195,8 @@ export default function SeatGridTask({
       }
     >
       <SeatSelectScreen
-        theaterLabel={`${task === "T1" ? "소형관" : "대형관"} · 실험 3 · ${variant === "A" ? "전체 뷰(기존)" : "전체 뷰(4x4 격자)"}`}
-        showtimeLabel={`Task ${task}`}
+        theaterLabel={task === "T1" ? "광명AK플라자 컴포트 6관(Laser)" : "금정AK플라자 아이맥스(ScreenX)"}
+        showtimeLabel={task === "T1" ? "12/16(수) 20:00" : "12/16(수) 19:30"}
         hall={taskConfig.hall}
         bookedSeatOverride={bookedSeatOverride}
         initialAdult={taskConfig.people}

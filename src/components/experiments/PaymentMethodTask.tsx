@@ -2,14 +2,13 @@
 
 import { useRef, useState, type ReactNode } from "react";
 
-import StatusBar from "@/components/phone/StatusBar";
+import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
 import TaskPromptButton from "@/components/experiments/TaskPromptButton";
+import SeatSelectScreen from "@/components/screens/SeatSelectScreen";
 import PaymentScreen, { type EasyPayProvider, type PaymentMethodId } from "@/components/screens/PaymentScreen";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
 import { viewportTag } from "@/lib/sessionAssignment";
-
-const PRICE_PER_SEAT = 10000;
 
 type TaskId = "T1" | "T2" | "T3";
 const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }> = {
@@ -42,12 +41,13 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
 type Variant = "A" | "B";
 
 /**
- * Experiment 4 — 간편결제 수단 선택 비교 (설계서 4장). 결제 화면은 메인
- * 플로우의 PaymentScreen을 그대로 재사용한다(실제 EasyPayConfirmScreen,
- * 약관 팝업 등 포함) — variant prop 하나만 다르게 넘겨서 A(필드+바텀시트)/
- * B(3개 제공사 타일 바로 표시)를 가른다. Flow: 좌석선택 스텁(과제 문구 +
- * 결제하기 = 타이머 시작) → 결제 화면(지정 수단으로 결제 완료) → 약관
- * 동의 팝업(항상 먼저 뜸) → 동의 시점에 판정.
+ * Experiment 4 — 간편결제 수단 선택 비교 (설계서 4장). 좌석선택·결제 화면
+ * 모두 메인 플로우의 실제 컴포넌트(SeatSelectScreen, PaymentScreen —
+ * EasyPayConfirmScreen, 약관 팝업 포함)를 그대로 재사용한다 — variant prop
+ * 하나만 다르게 넘겨서 결제 화면의 A(필드+바텀시트)/B(3개 제공사 타일 바로
+ * 표시)를 가른다. Flow: 과제 안내 → 좌석선택(실제 좌석판에서 직접 선택) →
+ * 결제하기 = 타이머 시작 → 결제 화면(지정 수단으로 결제 완료) → 약관 동의
+ * 팝업(항상 먼저 뜸) → 동의 시점에 판정.
  */
 export default function PaymentMethodTask({
   variant,
@@ -81,7 +81,8 @@ export default function PaymentMethodTask({
   };
   const taskConfig = PAY_TASKS[task];
 
-  const [step, setStep] = useState<"seats" | "payment" | "done">("seats");
+  const [step, setStep] = useState<"intro" | "seats" | "payment" | "done">("intro");
+  const [seatCount, setSeatCount] = useState(2);
   const [blocked, setBlocked] = useState(false);
 
   const taskStartRef = useRef(0);
@@ -96,10 +97,12 @@ export default function PaymentMethodTask({
     setBlocked(true);
   };
 
-  const seatCount = 2;
-  const price = seatCount * PRICE_PER_SEAT;
+  const startSeats = () => setStep("seats");
 
-  const startTask = () => {
+  // 타이머는 설계서 의도대로 "결제하기"를 눌러 결제 화면으로 넘어가는
+  // 시점부터 잰다 — 좌석선택 자체는 이 실험이 측정하는 대상이 아니다.
+  const confirmSeats = (seatIds: string[]) => {
+    setSeatCount(seatIds.length);
     taskStartRef.current = performance.now();
     firstTapLoggedRef.current = false;
     methodChangesRef.current = 0;
@@ -148,50 +151,6 @@ export default function PaymentMethodTask({
     return false;
   };
 
-  if (step === "seats") {
-    return (
-      <div className="relative flex h-dvh w-full flex-col bg-[#1b1b1b]" data-name={`Exp4 seats-stub ${variant}`}>
-        <div className="relative h-[102.987px] w-[390px] shrink-0 bg-white">
-          <StatusBar time="11:28" />
-          <button
-            type="button"
-            onClick={() => blockedClick("back")}
-            aria-label="뒤로가기"
-            className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]"
-          >
-            <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
-              <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[14.351px] text-[#111]">좌석선택</p>
-        </div>
-
-        <div className="flex-1 px-[18.15px] pt-[24px] text-white">
-          <p className="text-[16.039px] font-bold">어벤져스: 둠스데이</p>
-          <p className="mt-[6px] text-[13.084px] text-[#bdbdc2]">수원 컴포트 1관(프리미어시네마EX) · 12.16(수) 08:30</p>
-          <p className="mt-[16px] text-[14.351px]">선택 좌석: F9, F10 (성인 2)</p>
-        </div>
-
-        <div className="shrink-0 rounded-t-[12px] bg-white px-[18.15px] pb-[20px] pt-[20px]">
-          <div className="flex items-center justify-between">
-            <p className="whitespace-nowrap text-[14.351px] text-[#111]">성인2</p>
-            <p className="whitespace-nowrap text-[14.351px] font-bold text-[#111]">{price.toLocaleString("ko-KR")}원</p>
-          </div>
-          <button
-            type="button"
-            onClick={startTask}
-            className="mt-[14px] h-[53.6px] w-full rounded-[12.662px] bg-[#6519dc] text-[16.039px] font-bold text-white"
-          >
-            결제하기
-          </button>
-        </div>
-
-        <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
-        <TaskPromptButton prompt={taskConfig.prompt} />
-      </div>
-    );
-  }
-
   if (step === "done") {
     return (
       <div className="relative flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
@@ -210,20 +169,60 @@ export default function PaymentMethodTask({
     );
   }
 
+  if (step === "payment") {
+    return (
+      <>
+        <PaymentScreen
+          seatCountLabel={`성인 ${seatCount}`}
+          seatCount={seatCount}
+          variant={variant}
+          onMethodChange={handleMethodChange}
+          onProviderChange={handleProviderChange}
+          onTermsAgree={handleTermsAgree}
+          onBack={() => blockedClick("back")}
+          onConfirm={() => setStep("done")}
+        />
+        <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
+        <TaskPromptButton prompt={taskConfig.prompt} />
+      </>
+    );
+  }
+
+  // step === "intro" | "seats" — 메인 플로우의 실제 좌석선택 화면을 그대로
+  // 쓴다. intro 단계에서는 그 화면을 반투명 오버레이 뒤에 둔 채 과제 안내
+  // 다이얼로그만 보여주고, "시작"을 눌러야 실제로 좌석을 고를 수 있다.
   return (
-    <>
-      <PaymentScreen
-        seatCountLabel="성인 2"
-        seatCount={seatCount}
-        variant={variant}
-        onMethodChange={handleMethodChange}
-        onProviderChange={handleProviderChange}
-        onTermsAgree={handleTermsAgree}
+    <PhoneFrame
+      overlay={
+        step === "intro" ? (
+          <div className="relative flex h-full items-center justify-center">
+            <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
+            <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
+              <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
+              <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{taskConfig.prompt}</p>
+              <button
+                type="button"
+                onClick={startSeats}
+                className="mt-[22px] flex h-[49px] w-full items-center justify-center rounded-full bg-[#6519dc] text-[16.039px] font-bold text-white"
+              >
+                시작
+              </button>
+            </div>
+          </div>
+        ) : blocked ? (
+          <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
+        ) : null
+      }
+    >
+      <SeatSelectScreen
+        theaterLabel="광명AK플라자 컴포트 6관(Laser)"
+        showtimeLabel="12/16(수) 20:00"
+        hall="small"
+        initialAdult={2}
         onBack={() => blockedClick("back")}
-        onConfirm={() => setStep("done")}
+        onConfirm={(seatIds) => confirmSeats(seatIds)}
       />
-      <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
-      <TaskPromptButton prompt={taskConfig.prompt} />
-    </>
+      {step === "seats" ? <TaskPromptButton prompt={taskConfig.prompt} /> : null}
+    </PhoneFrame>
   );
 }

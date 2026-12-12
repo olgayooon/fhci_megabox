@@ -265,6 +265,7 @@ export default function MovieSelectScreen({
   dataset = "X",
   variant = "A",
   scaleSeatCounts = true,
+  theatersOverride,
   onSelectShowtime,
   onClose,
   onDateChange,
@@ -275,6 +276,8 @@ export default function MovieSelectScreen({
   variant?: "A" | "B";
   /** false면 experiment1Data.ts의 원본 좌석 숫자를 그대로 보여준다(실험1 전용 — 정답 판정 기준과 화면 숫자를 일치시키기 위함). */
   scaleSeatCounts?: boolean;
+  /** 주어지면 buildTheaters()(설계서 1.4의 5극장 데이터) 대신 이 목록을 그대로 쓴다 — 날짜 탭도 비활성화된다(실험2처럼 단일 날짜·단일 극장 회차표만 보여줄 때 사용). */
+  theatersOverride?: Theater[];
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime, date: "16" | "17") => void;
   onClose?: () => void;
   onDateChange?: (date: "16" | "17") => void;
@@ -282,7 +285,10 @@ export default function MovieSelectScreen({
   closeButton?: ReactNode;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
-  const theaters = useMemo(() => buildTheaters(dataset, date, scaleSeatCounts), [dataset, date, scaleSeatCounts]);
+  const theaters = useMemo(
+    () => theatersOverride ?? buildTheaters(dataset, date, scaleSeatCounts),
+    [theatersOverride, dataset, date, scaleSeatCounts],
+  );
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(theaters.map((t) => [t.name, t.expanded])),
@@ -290,6 +296,7 @@ export default function MovieSelectScreen({
   const [segment, setSegment] = useState<"all" | "special">("all");
 
   const changeDate = (next: "16" | "17") => {
+    if (theatersOverride) return;
     setDate(next);
     if (variant === "A") {
       setExpanded(Object.fromEntries(theaters.map((t) => [t.name, t.name === theaters[0]?.name])));
@@ -361,7 +368,7 @@ export default function MovieSelectScreen({
       <div className="mt-[16px] flex px-[18.15px]">
         {DATES.map((d, i) => {
           const dayKey = i === 0 ? "16" : (d.day as "17");
-          const selectable = i === 0 || i === 1;
+          const selectable = (i === 0 || i === 1) && !theatersOverride;
           const selected = selectable && dayKey === date;
           return (
             <button
