@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * 실험 화면이 메인 플로우 화면과 완전히 같아 보이도록, 과제 문구를 화면에
  * 끼워 넣는 배너 대신 떠 있는 작은 버튼 하나로 대체한다 — 탭하면 과제
  * 안내를 다시 보여주고, 그 외에는 화면에 아무 영향도 주지 않는다.
  */
-export default function TaskPromptButton({ prompt }: { prompt: string }) {
+export default function TaskPromptButton({ prompt }: { prompt: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -32,7 +32,7 @@ export default function TaskPromptButton({ prompt }: { prompt: string }) {
           />
           <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
             <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-            <p className="mt-[14px] text-[13.5px] leading-[19px] text-[#333]">{prompt}</p>
+            <p className="mt-[14px] text-left text-[13.5px] leading-[21px] text-[#333]">{prompt}</p>
             <button
               type="button"
               onClick={() => setOpen(false)}

@@ -23,7 +23,11 @@ type Dataset = "X" | "Y";
 const TASK_T1 = {
   hall: "small" as const,
   people: 2,
-  prompt: "가운데 구역의 세로줄 중, 유일하게 나란히 비어 있는 두 자리를 찾아 선택하세요.",
+  prompt: (
+    <>
+      가운데 구역의 세로줄 중, <strong className="text-[#6519dc]">유일하게 나란히 비어 있는 두 자리</strong>를 찾아 선택하세요.
+    </>
+  ),
   occupied: new Set(SMALL_HALL_SEATS.filter((s) => (s.col === 9 || s.col === 10) && s.row !== "F").map((s) => s.id)),
   answer: new Set(["F9", "F10"]),
   redDotSeat: undefined as string | undefined,
@@ -49,7 +53,11 @@ function taskT2(dataset: Dataset) {
   return {
     hall: "big" as const,
     people: 1,
-    prompt: "왼쪽 위 전체 뷰에 빨간색으로 표시된 좌석을 찾아 선택하세요.",
+    prompt: (
+      <>
+        왼쪽 위 전체 뷰에 <strong className="text-[#ff3b30]">빨간색으로 표시된 좌석</strong>을 찾아 선택하세요.
+      </>
+    ),
     occupied,
     answer: new Set([answerSeat]),
     redDotSeat: answerSeat,
@@ -171,7 +179,7 @@ export default function SeatGridTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-              <p className="mt-[14px] text-[14.351px] leading-[20px] text-[#333]">{taskConfig.prompt}</p>
+              <p className="mt-[14px] text-left text-[14.351px] leading-[21px] text-[#333]">{taskConfig.prompt}</p>
               <button
                 type="button"
                 onClick={startTask}

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import StatusBar from "@/components/phone/StatusBar";
 import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
+import TaskPromptButton from "@/components/experiments/TaskPromptButton";
 import BookingGuideSheet from "@/components/phone/BookingGuideSheet";
 import PersonSelectSheet from "@/components/phone/PersonSelectSheet";
 import SeatSelectScreen, { type Counts } from "@/components/screens/SeatSelectScreen";
@@ -17,8 +18,15 @@ type Step = "intro" | "list" | "people" | "seats" | "done";
 type GuideStage = "entry" | "exit" | null;
 
 const THEATER_LABEL = "광명AK플라자 컴포트 6관(Laser)";
-const TASK_PROMPT =
-  "12/16(수) 광명AK플라자에서 어벤져스: 둠스데이를 보려고 합니다. 좌석 배치도에서 스크린 앞쪽 가운데 구역이 비어 있는 회차를 찾아, 2명 좌석을 선택하고 결제 화면까지 진행하세요.";
+const TASK_PROMPT = (
+  <>
+    <strong>12/16(수) 광명AK플라자</strong>에서 어벤져스: 둠스데이를 보려고 합니다.
+    <br />
+    <br />
+    좌석 배치도에서 <strong className="text-[#6519dc]">스크린 앞쪽 가운데 구역이 비어 있는 회차</strong>를 찾아, <strong>2명 좌석</strong>을
+    선택하고 결제 화면까지 진행하세요.
+  </>
+);
 const WRONG_MSG = "조건에 맞지 않는 회차입니다. 다시 선택해 주세요.";
 
 /**
@@ -129,7 +137,7 @@ export default function BookingGuideTask({
     return (
       <div className="relative flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
         <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-        <p className="mt-[14px] text-[14.351px] leading-[20px] text-[#333]">{TASK_PROMPT}</p>
+        <p className="mt-[14px] text-left text-[14.351px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
         <button
           type="button"
           onClick={startTask}
@@ -162,51 +170,57 @@ export default function BookingGuideTask({
   if (step === "seats" && roundIndex !== null) {
     const round = rounds[roundIndex];
     return (
-      <PhoneFrame
-        overlay={
-          guideStage ? (
-            <BookingGuideSheet theaterName="광명AK플라자" onConfirm={closeGuide} />
-          ) : blocked ? (
-            <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
-          ) : null
-        }
-      >
-        <SeatSelectScreen
-          theaterLabel={THEATER_LABEL}
-          showtimeLabel={`12/16(수) ${round.time}`}
-          hall="small"
-          remainingSeats={round.remaining}
-          totalSeats={round.total}
-          bookedSeatOverride={bookedSeatsFor(dataset, roundIndex)}
-          initialAdult={counts.adult}
-          initialTeen={counts.teen}
-          initialSenior={counts.senior}
-          onBack={() => {
-            setStep("list");
-            setRoundIndex(null);
-          }}
-          onConfirm={(seatIds) => submitPayment(seatIds)}
-        />
-      </PhoneFrame>
+      <>
+        <PhoneFrame
+          overlay={
+            guideStage ? (
+              <BookingGuideSheet theaterName="광명AK플라자" onConfirm={closeGuide} />
+            ) : blocked ? (
+              <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
+            ) : null
+          }
+        >
+          <SeatSelectScreen
+            theaterLabel={THEATER_LABEL}
+            showtimeLabel={`12/16(수) ${round.time}`}
+            hall="small"
+            remainingSeats={round.remaining}
+            totalSeats={round.total}
+            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex)}
+            initialAdult={counts.adult}
+            initialTeen={counts.teen}
+            initialSenior={counts.senior}
+            onBack={() => {
+              setStep("list");
+              setRoundIndex(null);
+            }}
+            onConfirm={(seatIds) => submitPayment(seatIds)}
+          />
+        </PhoneFrame>
+        <TaskPromptButton prompt={TASK_PROMPT} />
+      </>
     );
   }
 
   if (step === "people" && roundIndex !== null) {
     const round = rounds[roundIndex];
     return (
-      <PersonSelectSheet
-        movieTitle="어벤져스: 둠스데이"
-        theaterLabel={THEATER_LABEL}
-        showtimeLabel={`12/16(수) ${round.time}`}
-        remainingSeats={round.remaining}
-        totalSeats={round.total}
-        hall="small"
-        onClose={() => {
-          setStep("list");
-          setRoundIndex(null);
-        }}
-        onConfirm={(nextCounts) => enterSeats(nextCounts)}
-      />
+      <>
+        <PersonSelectSheet
+          movieTitle="어벤져스: 둠스데이"
+          theaterLabel={THEATER_LABEL}
+          showtimeLabel={`12/16(수) ${round.time}`}
+          remainingSeats={round.remaining}
+          totalSeats={round.total}
+          hall="small"
+          onClose={() => {
+            setStep("list");
+            setRoundIndex(null);
+          }}
+          onConfirm={(nextCounts) => enterSeats(nextCounts)}
+        />
+        <TaskPromptButton prompt={TASK_PROMPT} />
+      </>
     );
   }
 
@@ -230,10 +244,6 @@ export default function BookingGuideTask({
         <p className="mt-[4px] whitespace-nowrap text-[12px] text-[#8a8a8f]">광명AK플라자 · 컴포트 6관(Laser)</p>
       </div>
 
-      <div className="shrink-0 bg-[#f3e9ff] px-[18.15px] py-[10px]">
-        <p className="text-[12.5px] leading-[17px] text-[#4a2a8c]">{TASK_PROMPT}</p>
-      </div>
-
       <div className="flex-1 overflow-y-auto">
         {rounds.map((r) => (
           <button
@@ -254,6 +264,7 @@ export default function BookingGuideTask({
       </div>
 
       <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
+      <TaskPromptButton prompt={TASK_PROMPT} />
     </div>
   );
 }

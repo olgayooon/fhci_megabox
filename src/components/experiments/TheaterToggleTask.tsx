@@ -21,7 +21,17 @@ type Variant = "A" | "B";
 // 의도한 "유일한 정답" 조건을 그대로 유지한다.
 const ANSWER_THRESHOLD = 25;
 
-const TASK_PROMPT = `어벤져스: 둠스데이를 12/16(수) 저녁(17~22시)에 보려고 합니다. 선호 극장 5곳 중 잔여 좌석이 ${ANSWER_THRESHOLD}석 이상인 회차를 찾아 선택하세요. 없으면 12/17(목)에서 찾아주세요.`;
+const TASK_PROMPT = (
+  <>
+    어벤져스: 둠스데이를 <strong>12/16(수) 저녁(17~22시)</strong>에 보려고 합니다.
+    <br />
+    <br />
+    선호 극장 5곳 중 <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를 찾아 선택하세요.
+    <br />
+    <br />
+    없으면 <strong>12/17(목)</strong>에서 찾아주세요.
+  </>
+);
 
 /**
  * Experiment 1 — 선호극장 토글 개선 (설계서 1장). 메인 플로우의
@@ -118,7 +128,7 @@ export default function TheaterToggleTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-              <p className="mt-[14px] text-[13.5px] leading-[19px] text-[#333]">{TASK_PROMPT}</p>
+              <p className="mt-[14px] text-left text-[13.5px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
               <button
                 type="button"
                 onClick={startTask}

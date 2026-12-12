@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
@@ -12,10 +12,31 @@ import { viewportTag } from "@/lib/sessionAssignment";
 const PRICE_PER_SEAT = 10000;
 
 type TaskId = "T1" | "T2" | "T3";
-const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: string }> = {
-  T1: { provider: "npay", prompt: "간편결제 중 네이버페이로 결제를 완료하세요." },
-  T2: { provider: "kakaopay", prompt: "간편결제 중 카카오페이로 결제를 완료하세요." },
-  T3: { provider: "kbpay", prompt: "간편결제 중 KB Pay로 결제를 완료하세요." },
+const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }> = {
+  T1: {
+    provider: "npay",
+    prompt: (
+      <>
+        간편결제 중 <strong className="text-[#6519dc]">네이버페이</strong>로 결제를 완료하세요.
+      </>
+    ),
+  },
+  T2: {
+    provider: "kakaopay",
+    prompt: (
+      <>
+        간편결제 중 <strong className="text-[#6519dc]">카카오페이</strong>로 결제를 완료하세요.
+      </>
+    ),
+  },
+  T3: {
+    provider: "kbpay",
+    prompt: (
+      <>
+        간편결제 중 <strong className="text-[#6519dc]">KB Pay</strong>로 결제를 완료하세요.
+      </>
+    ),
+  },
 };
 
 type Variant = "A" | "B";
