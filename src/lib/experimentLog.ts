@@ -1,13 +1,59 @@
 /**
- * Minimal event logger for the A/B experiments, per the design doc's
- * "공통 로깅 규칙" (0.5) and the seat-grid experiment's AI guide (section 6):
- * every event gets participant/condition/task context plus a timestamp,
- * logged to the console and appended to localStorage so a session's full
- * event list can be inspected or exported later. No backend yet — this is
- * the "일단 콘솔/localStorage만" stage.
+ * Event logger for the A/B experiments, per the design doc's "공통 로깅
+ * 규칙" (0.5) and the seat-grid experiment's AI guide (section 6): every
+ * event gets participant/condition/task context plus a timestamp, logged
+ * to the console, appended to localStorage, and also batched out to
+ * POST /api/log (백엔드 연동 계획서.md) so a session's full event list
+ * survives even if the participant's device is never seen again.
+ *
+ * The console/localStorage copy stays as a safety net — if the network
+ * call fails (or the backend isn't configured), nothing about this
+ * session's own logging breaks.
  */
 
 const STORAGE_KEY = "megabox_exp_log";
+const FLUSH_DELAY_MS = 2000;
+
+let pendingEvents: LogEvent[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sendToServer(events: LogEvent[], useBeacon: boolean) {
+  if (events.length === 0) return;
+  if (useBeacon && typeof navigator !== "undefined" && navigator.sendBeacon) {
+    const blob = new Blob([JSON.stringify(events)], { type: "application/json" });
+    navigator.sendBeacon("/api/log", blob);
+    return;
+  }
+  fetch("/api/log", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(events),
+    keepalive: true,
+  }).catch(() => {
+    // Best-effort — console/localStorage copy already has this event.
+  });
+}
+
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    const batch = pendingEvents;
+    pendingEvents = [];
+    sendToServer(batch, false);
+  }, FLUSH_DELAY_MS);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    sendToServer(pendingEvents, true);
+    pendingEvents = [];
+  });
+}
 
 export type ExperimentContext = {
   participantId?: string;
@@ -50,6 +96,8 @@ export function logEvent(ctx: ExperimentContext, event: string, t_ms: number, de
   const entry: LogEvent = { ...ctx, event, t_ms, ts: new Date().toISOString(), ...detail };
   console.log("[exp]", entry);
   writeAll([...readAll(), entry]);
+  pendingEvents.push(entry);
+  scheduleFlush();
 }
 
 export function readExperimentLog(): LogEvent[] {

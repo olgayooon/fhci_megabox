@@ -1,8 +1,15 @@
 /**
  * Participant/group assignment and per-experiment version & dataset
  * ordering, per the design doc's "0.4 세션 구조와 카운터밸런싱":
- * - participant_no increments per browser (no server counter yet — this is
- *   a client-only stand-in), odd → group 1, even → group 2.
+ * - participant_no/group now come from POST /api/participant (백엔드
+ *   연동 계획서.md), which counts the Participants sheet tab's rows to
+ *   assign the next number and alternates odd → group 1, even → group 2.
+ * - A browser that already has a cached assignment (same tab, refresh)
+ *   reuses it instead of asking the server again, so a participant mid-
+ *   session doesn't get reassigned.
+ * - If the server call fails (network/backend not configured yet), falls
+ *   back to the old client-random odd/even draw so a session can still
+ *   run standalone.
  * - Each experiment's version order (which of A/B is performed first) is
  *   fixed per group by the doc's table.
  * - Dataset is tied to *attempt order*, not version: whichever version a
@@ -14,7 +21,7 @@ export type Group = "1" | "2";
 const PARTICIPANT_NO_KEY = "megabox_exp_participant_no";
 const GROUP_KEY = "megabox_exp_group";
 
-export function assignParticipant(forceGroup?: Group): { participantNo: number; group: Group } {
+export async function assignParticipant(forceGroup?: Group): Promise<{ participantNo: number; group: Group }> {
   if (typeof window === "undefined") return { participantNo: 1, group: forceGroup ?? "1" };
 
   const storedGroup = window.localStorage.getItem(GROUP_KEY) as Group | null;
@@ -24,14 +31,24 @@ export function assignParticipant(forceGroup?: Group): { participantNo: number; 
     return { participantNo: storedNo, group: forceGroup ?? storedGroup };
   }
 
-  // No server counter yet: fall back to a random odd/even draw so repeat
-  // visits in the same browser stay consistent (설계서 0.4's "완료자 기준
-  // 수동 배정" is the ?group= override below).
-  const participantNo = Math.floor(Math.random() * 1_000_000) + 1;
-  const group: Group = forceGroup ?? (participantNo % 2 === 1 ? "1" : "2");
-  window.localStorage.setItem(PARTICIPANT_NO_KEY, String(participantNo));
-  window.localStorage.setItem(GROUP_KEY, group);
-  return { participantNo, group };
+  try {
+    const res = await fetch("/api/participant", { method: "POST" });
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const data = (await res.json()) as { participantNo: number; group: Group };
+    const group: Group = forceGroup ?? data.group;
+    window.localStorage.setItem(PARTICIPANT_NO_KEY, String(data.participantNo));
+    window.localStorage.setItem(GROUP_KEY, group);
+    return { participantNo: data.participantNo, group };
+  } catch {
+    // Server unreachable (or not configured yet) — fall back to a random
+    // odd/even draw so repeat visits in the same browser stay consistent
+    // (설계서 0.4's "완료자 기준 수동 배정" is the ?group= override above).
+    const participantNo = Math.floor(Math.random() * 1_000_000) + 1;
+    const group: Group = forceGroup ?? (participantNo % 2 === 1 ? "1" : "2");
+    window.localStorage.setItem(PARTICIPANT_NO_KEY, String(participantNo));
+    window.localStorage.setItem(GROUP_KEY, group);
+    return { participantNo, group };
+  }
 }
 
 export type ExperimentKey = "exp1" | "exp2" | "exp3" | "exp4";

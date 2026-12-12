@@ -87,17 +87,31 @@ export default function SessionPage() {
 
   useEffect(() => {
     if (phase === "start" && !identity) {
-      const assigned = assignParticipant();
-      setIdentity(assigned);
-      logEvent(
-        { ...meta(), participantId: undefined, participantNo: assigned.participantNo, group: assigned.group, viewport: viewportTag() },
-        "session_start",
-        0,
-      );
+      let cancelled = false;
+      assignParticipant().then((assigned) => {
+        if (cancelled) return;
+        setIdentity(assigned);
+        logEvent(
+          { ...meta(), participantId: undefined, participantNo: assigned.participantNo, group: assigned.group, viewport: viewportTag() },
+          "session_start",
+          0,
+        );
+      });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [phase, identity]);
 
-  if (!identity) return null;
+  if (!identity) {
+    return (
+      <PhoneFrame>
+        <div className="flex h-dvh w-full items-center justify-center bg-white">
+          <p className="text-[13.506px] text-[#999]">불러오는 중...</p>
+        </div>
+      </PhoneFrame>
+    );
+  }
 
   const ctx = {
     ...meta(exp.key),
