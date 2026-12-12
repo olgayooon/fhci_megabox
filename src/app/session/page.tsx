@@ -295,7 +295,7 @@ export default function SessionPage() {
           title={roundLabel ? `${exp.title} · ${roundLabel}` : exp.title}
           body={
             <>
-              같은 과제를 <strong>화면 1, 화면 2</strong>에서
+              이 과제를 <strong>화면 1, 화면 2</strong>에서
               <br />
               한 번씩 수행합니다.
               <br />
@@ -316,7 +316,9 @@ export default function SessionPage() {
           title="전환 안내"
           body={
             <>
-              이제 같은 과제를 다른 화면(<strong className="text-[#6519dc]">화면 2</strong>)에서<br />한 번 더 해 보세요.
+              이번엔 새로운 과제입니다.
+              <br />
+              다른 화면(<strong className="text-[#6519dc]">화면 2</strong>)에서 수행해 주세요.
             </>
           }
           cta="화면 2 시작"
