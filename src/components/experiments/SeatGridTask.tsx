@@ -179,7 +179,7 @@ export default function SeatGridTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-              <p className="mt-[14px] text-left text-[14.351px] leading-[21px] text-[#333]">{taskConfig.prompt}</p>
+              <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{taskConfig.prompt}</p>
               <button
                 type="button"
                 onClick={startTask}

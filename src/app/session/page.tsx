@@ -55,7 +55,7 @@ function CenterCard({
   return (
     <div className="flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
       <p className="text-[16.039px] font-bold text-[#111]">{title}</p>
-      <p className="mt-[14px] text-left text-[14.351px] leading-[21px] text-[#333]">{body}</p>
+      <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{body}</p>
       <button
         type="button"
         onClick={onCta}
@@ -181,9 +181,10 @@ export default function SessionPage() {
       <PhoneFrame>
         <div className="flex h-dvh w-full flex-col items-center justify-center gap-[18px] bg-white px-[28px] text-center">
           <p className="text-[16.039px] font-bold text-[#111]">실험 안내 및 동의</p>
-          <p className="text-left text-[13.506px] leading-[21px] text-[#444]">
-            이 실험은 메가박스 모바일 앱의 예매 화면을 재현한 <strong>4개의 과제</strong>로 구성되며, 각 과제는 두 가지 화면(
-            <strong>화면 1, 화면 2</strong>)에서 한 번씩 수행합니다.
+          <p className="text-[13.506px] leading-[21px] text-[#444]">
+            이 실험은 메가박스 모바일 앱의 예매 화면을 재현한 <strong>4개의 과제</strong>로 구성되며,
+            <br />
+            각 과제는 두 가지 화면(<strong>화면 1, 화면 2</strong>)에서 한 번씩 수행합니다.
             <br />
             <br />
             입력하신 정보는 <strong className="text-[#6519dc]">연구 목적으로만</strong> 사용됩니다.
@@ -266,7 +267,7 @@ export default function SessionPage() {
           title="전환 안내"
           body={
             <>
-              이제 같은 과제를 다른 화면(<strong className="text-[#6519dc]">화면 2</strong>)에서 한 번 더 해 보세요.
+              이제 같은 과제를 다른 화면(<strong className="text-[#6519dc]">화면 2</strong>)에서<br />한 번 더 해 보세요.
             </>
           }
           cta="화면 2 시작"

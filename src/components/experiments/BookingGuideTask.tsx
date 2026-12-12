@@ -137,7 +137,7 @@ export default function BookingGuideTask({
     return (
       <div className="relative flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
         <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
-        <p className="mt-[14px] text-left text-[14.351px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
+        <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
         <button
           type="button"
           onClick={startTask}

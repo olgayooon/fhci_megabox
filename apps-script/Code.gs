@@ -18,7 +18,176 @@
  *
  * 그 뒤로는 /api/participant, /api/log 라우트가 이 웹앱 URL에 POST만 보내면
  * 된다 — JSON 키, 서비스 계정, GCP 프로젝트, 결제 계정 전부 필요 없다.
+ *
+ * Events 탭 가독성 개선(2026-12):
+ *   - 이 아래 doPost/respond는 그대로라서, Code.gs 내용을 바꿔 저장만
+ *     하면 된다 — 이미 배포된 .../exec URL을 다시 배포할 필요는 없다
+ *     (메뉴는 스프레드시트를 열 때마다 새로 만들어지고, 웹앱 쪽 동작은
+ *     안 바뀌었다). 저장 후 시트를 새로고침하면 "실험 로그" 메뉴가 보인다.
+ *   - 이제 /api/log가 "outcome"(정답/오답 등), "task_time_ms"(과제 완료
+ *     시간) 두 컬럼을 detail_json 뒤에 추가로 보낸다. 기존 Events 탭의
+ *     헤더 행(1행) 맨 뒤 두 칸에 "outcome", "task_time_ms"라고 라벨만
+ *     적어 두면 된다(기존 12개 헤더는 그대로 두고 M, N열에 추가).
+ *   - 시트를 열면 보이는 "실험 로그" 메뉴(onOpen)에서
+ *     "참가자별 줄무늬 서식 적용"을 한 번 실행하면, 같은 participant_no의
+ *     행끼리 배경색이 번갈아 표시돼 한 참가자의 이벤트를 눈으로 따라가기
+ *     쉬워진다(이후 새로 쌓이는 행에도 자동 적용).
+ *   - 같은 메뉴의 "요약표 새로 만들기"를 실행하면 Events를 "참가자 ×
+ *     실험 × 화면" 단위로 집계한 Summary 탭을 (다시) 만든다 — 완료
+ *     시간·정오답·오답 횟수 등 분석에 바로 쓰는 값만 한 줄에 모아 둔다.
+ *     새 이벤트가 쌓인 뒤에는 메뉴에서 다시 실행해 갱신한다.
  */
+
+/**
+ * 시트를 열 때 "실험 로그" 메뉴를 띄운다 — 참가자별 줄무늬 서식과 요약표를
+ * 코드를 건드리지 않고 메뉴 클릭만으로 만들 수 있게 한다.
+ */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("실험 로그")
+    .addItem("참가자별 줄무늬 서식 적용", "applyParticipantBanding")
+    .addItem("요약표 새로 만들기", "buildSummary")
+    .addToUi();
+}
+
+/**
+ * Events 탭에서 같은 참가자(participant_no)의 행끼리 배경색이 번갈아
+ * 보이도록 조건부 서식을 건다 — 시간순으로 참가자 이벤트가 뒤섞여도
+ * 한 참가자의 줄을 눈으로 따라가기 쉬워진다. 한 번만 실행하면 되고,
+ * 이후 새로 쌓이는 행에도 같은 규칙이 자동으로 적용된다.
+ */
+function applyParticipantBanding() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Events");
+  if (!sheet) return;
+  sheet.setFrozenRows(1);
+  var lastCol = Math.max(sheet.getLastColumn(), 14);
+  // 지금 쌓인 데이터보다 넉넉히 큰 범위에 규칙을 걸어서, 이후 추가되는
+  // 행에도 재설정 없이 같은 서식이 그대로 적용되게 한다.
+  var range = sheet.getRange(2, 1, 20000, lastCol);
+  sheet.clearConditionalFormatRules();
+  var rule = SpreadsheetApp.newConditionalFormatRule()
+    .whenFormulaSatisfied("=ISEVEN($B2)")
+    .setBackground("#f3f0fb")
+    .setRanges([range])
+    .build();
+  sheet.setConditionalFormatRules([rule]);
+}
+
+/**
+ * Events의 날것 이벤트 로그를 "참가자 × 실험 × 화면(version_order)" 한
+ * 줄짜리 요약표로 다시 만든다 — 완료 시간(task_time_ms)·정오답(outcome)·
+ * 오답 횟수·막힌 클릭 횟수처럼 분석에 바로 쓰는 값만 모아서, Events를
+ * 한 줄씩 뒤지지 않고 참가자별/실험별 결과를 한눈에 보게 한다. 설문
+ * 응답처럼 문항마다 달라지는 내용은 여기 담지 않고 Events의 detail_json에
+ * 그대로 남아 있다 — 필요하면 그쪽을 펼쳐서 본다.
+ * 실행할 때마다 Summary 탭을 완전히 새로 그리므로, 새 이벤트가 쌓인
+ * 뒤에는 메뉴에서 다시 실행해 최신 상태로 갱신한다.
+ */
+function buildSummary() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var events = ss.getSheetByName("Events");
+  if (!events || events.getLastRow() < 2) return;
+
+  var data = events.getDataRange().getValues();
+  var header = data[0];
+  var idx = {};
+  header.forEach(function (name, i) {
+    idx[name] = i;
+  });
+
+  var records = {};
+  var order = [];
+  for (var r = 1; r < data.length; r++) {
+    var row = data[r];
+    var participantNo = row[idx["participant_no"]];
+    var experiment = row[idx["experiment"]];
+    var versionOrder = row[idx["version_order"]];
+    // intake/최종 설문처럼 특정 실험·화면에 속하지 않는 행은 요약 대상이 아니다.
+    if (participantNo === "" || !experiment || versionOrder === "") continue;
+
+    var key = participantNo + "|" + experiment + "|" + versionOrder;
+    if (!records[key]) {
+      records[key] = {
+        participantNo: participantNo,
+        group: row[idx["group"]],
+        experiment: experiment,
+        version: row[idx["version"]],
+        versionOrder: versionOrder,
+        dataset: row[idx["dataset"]],
+        outcome: "",
+        taskTimeMs: "",
+        elapsedMs: 0,
+        wrongAttempts: 0,
+        blockedClicks: 0,
+      };
+      order.push(key);
+    }
+    var rec = records[key];
+
+    var tMs = Number(row[idx["t_ms"]]) || 0;
+    if (tMs > rec.elapsedMs) rec.elapsedMs = tMs;
+
+    var eventName = row[idx["event"]];
+    var outcome = idx["outcome"] !== undefined ? row[idx["outcome"]] : "";
+    if (outcome === "correct" || eventName === "submit_correct") {
+      rec.outcome = "correct";
+      var ttm = idx["task_time_ms"] !== undefined ? row[idx["task_time_ms"]] : "";
+      if (ttm !== "") rec.taskTimeMs = ttm;
+    } else if (outcome === "wrong" || eventName === "submit_wrong" || eventName === "wrong_submit") {
+      rec.wrongAttempts += 1;
+      if (!rec.outcome) rec.outcome = "wrong";
+    }
+    if (eventName === "blocked_click") rec.blockedClicks += 1;
+  }
+
+  order.sort(function (a, b) {
+    var ra = records[a];
+    var rb = records[b];
+    if (ra.participantNo !== rb.participantNo) return ra.participantNo - rb.participantNo;
+    if (ra.experiment !== rb.experiment) return ra.experiment < rb.experiment ? -1 : 1;
+    return ra.versionOrder - rb.versionOrder;
+  });
+
+  var out = [
+    [
+      "participant_no",
+      "group",
+      "experiment",
+      "version",
+      "version_order",
+      "dataset",
+      "outcome",
+      "task_time_ms",
+      "elapsed_total_ms",
+      "wrong_attempts",
+      "blocked_clicks",
+    ],
+  ];
+  order.forEach(function (key) {
+    var rec = records[key];
+    out.push([
+      rec.participantNo,
+      rec.group,
+      rec.experiment,
+      rec.version,
+      rec.versionOrder,
+      rec.dataset,
+      rec.outcome,
+      rec.taskTimeMs,
+      rec.elapsedMs,
+      rec.wrongAttempts,
+      rec.blockedClicks,
+    ]);
+  });
+
+  var summary = ss.getSheetByName("Summary");
+  if (!summary) summary = ss.insertSheet("Summary");
+  summary.clearContents();
+  summary.getRange(1, 1, out.length, out[0].length).setValues(out);
+  summary.setFrozenRows(1);
+  summary.getRange(1, 1, 1, out[0].length).setFontWeight("bold");
+  summary.autoResizeColumns(1, out[0].length);
+}
 
 function doPost(e) {
   var body = JSON.parse(e.postData.contents);
