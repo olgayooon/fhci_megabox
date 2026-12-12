@@ -135,6 +135,7 @@ export default function TheaterToggleTask({
       <MovieSelectScreen
         dataset={dataset}
         variant={variant}
+        scaleSeatCounts={false}
         onDateChange={handleDateChange}
         onSelectShowtime={handleSelectShowtime}
         onClose={() => blockedClick("close")}

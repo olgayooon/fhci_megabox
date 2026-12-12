@@ -91,7 +91,12 @@ const DATES: { day: string; label: string; color: string }[] = [
   { day: "20", label: "일", color: "text-[#f4524d]" },
 ];
 
-function buildTheaters(dataset: Dataset, date: "16" | "17"): Theater[] {
+// scaleSeatCounts=false면 experiment1Data.ts의 원본 숫자(171/148/120/200/96
+// 기준)를 그대로 보여준다 — 실험 1의 정답 판정(answerFor, "잔여 10석 이상")이
+// 바로 이 원본 숫자를 기준으로 하므로, 화면에 보이는 숫자와 판정 기준이
+// 어긋나지 않으려면 실험 플로우에서는 재스케일하면 안 된다. 메인 플로우는
+// 기본값(true)대로 실제 좌석판(210/342석) 기준으로 계속 재스케일한다.
+function buildTheaters(dataset: Dataset, date: "16" | "17", scaleSeatCounts: boolean): Theater[] {
   const data = theatersFor(dataset);
   return data.map((t, i) => ({
     name: THEATER_NAMES[i] ?? t.name,
@@ -103,7 +108,7 @@ function buildTheaters(dataset: Dataset, date: "16" | "17"): Theater[] {
         showtimes: (date === "16" ? t.d16 : t.d17).map((s) => {
           const remaining = s.remaining === "soldout" ? 0 : s.remaining;
           const hall: HallSize = BIG_HALL_THEATER_INDICES.has(i) && isEvening(s.time) ? "big" : "small";
-          const scaled = scaleToRealHall(remaining, t.totalSeats, hall);
+          const scaled = scaleSeatCounts ? scaleToRealHall(remaining, t.totalSeats, hall) : { available: remaining, total: t.totalSeats };
           return {
             time: s.time,
             end: addRuntime(s.time),
@@ -257,6 +262,7 @@ function TheaterSection({
 export default function MovieSelectScreen({
   dataset = "X",
   variant = "A",
+  scaleSeatCounts = true,
   onSelectShowtime,
   onClose,
   onDateChange,
@@ -264,12 +270,14 @@ export default function MovieSelectScreen({
   dataset?: Dataset;
   /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
   variant?: "A" | "B";
+  /** false면 experiment1Data.ts의 원본 좌석 숫자를 그대로 보여준다(실험1 전용 — 정답 판정 기준과 화면 숫자를 일치시키기 위함). */
+  scaleSeatCounts?: boolean;
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime, date: "16" | "17") => void;
   onClose?: () => void;
   onDateChange?: (date: "16" | "17") => void;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
-  const theaters = useMemo(() => buildTheaters(dataset, date), [dataset, date]);
+  const theaters = useMemo(() => buildTheaters(dataset, date, scaleSeatCounts), [dataset, date, scaleSeatCounts]);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(theaters.map((t) => [t.name, t.expanded])),
