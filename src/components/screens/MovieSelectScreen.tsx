@@ -280,7 +280,8 @@ export default function MovieSelectScreen({
   onToggleTheater,
 }: {
   dataset?: Dataset;
-  /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
+  /** 실험1(설계서 1장): A는 첫 극장만 펼친 채 시작, B는 5곳 전부 펼친 채
+   * 시작한다 — 토글 자체는 둘 다 동일하게 있다. */
   variant?: "A" | "B";
   /** false면 experiment1Data.ts의 원본 좌석 숫자를 그대로 보여준다(실험1 전용 — 정답 판정 기준과 화면 숫자를 일치시키기 위함). */
   scaleSeatCounts?: boolean;
@@ -302,17 +303,22 @@ export default function MovieSelectScreen({
     [theatersOverride, dataset, date, scaleSeatCounts],
   );
 
+  // B안은 토글 자체가 없는 게 아니라 기본값이 "전체 펼침"일 뿐이다 — 극장
+  // 행을 눌러 개별적으로 접고 펼 수 있다(A와 동일한 토글 UI). 초기 상태만
+  // A(첫 극장만 펼침)와 B(5곳 전부 펼침)로 다르다.
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(theaters.map((t) => [t.name, t.expanded])),
+    Object.fromEntries(theaters.map((t) => [t.name, variant === "B" ? true : t.expanded])),
   );
   const [segment, setSegment] = useState<"all" | "special">("all");
 
   const changeDate = (next: "16" | "17") => {
     if (theatersOverride) return;
     setDate(next);
-    if (variant === "A") {
-      setExpanded(Object.fromEntries(theaters.map((t) => [t.name, t.name === theaters[0]?.name])));
-    }
+    setExpanded(
+      Object.fromEntries(
+        theaters.map((t) => [t.name, variant === "B" ? true : t.name === theaters[0]?.name]),
+      ),
+    );
     onDateChange?.(next);
   };
 
@@ -440,16 +446,12 @@ export default function MovieSelectScreen({
           <TheaterSection
             key={theater.name}
             theater={theater}
-            expanded={variant === "B" ? true : (expanded[theater.name] ?? false)}
-            onToggle={
-              variant === "B"
-                ? undefined
-                : () => {
-                    const next = !expanded[theater.name];
-                    setExpanded((e) => ({ ...e, [theater.name]: next }));
-                    onToggleTheater?.(theater.name, next);
-                  }
-            }
+            expanded={expanded[theater.name] ?? false}
+            onToggle={() => {
+              const next = !expanded[theater.name];
+              setExpanded((e) => ({ ...e, [theater.name]: next }));
+              onToggleTheater?.(theater.name, next);
+            }}
             onSelectShowtime={(t, a, s) => onSelectShowtime?.(t, a, s, date)}
           />
         ))}

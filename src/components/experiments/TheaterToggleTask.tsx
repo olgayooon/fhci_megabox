@@ -26,7 +26,7 @@ const TASK_PROMPT = (
     어벤져스: 둠스데이를 <strong>12/16(수) 혹은 12/17(목) 저녁(17~22시)</strong>에 보려고 합니다.
     <br />
     <br />
-    선호 극장 5곳 중 <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를 찾아 선택하세요.
+    <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를 찾아 선택하세요.
   </>
 );
 
@@ -34,7 +34,9 @@ const TASK_PROMPT = (
  * Experiment 1 — 선호극장 토글 개선 (설계서 1장). 메인 플로우의
  * MovieSelectScreen을 그대로 재사용한다(포스터, 좌석판 등 지금까지의
  * 모든 비주얼 수정이 자동으로 함께 반영됨) — variant prop 하나만 다르게
- * 넘겨서 A(첫 극장만 펼침+토글)/B(5곳 전부 펼침+토글 없음)를 가른다.
+ * 넘겨서 A(첫 극장만 펼침, 나머지는 접힌 채 시작)/B(5곳 전부 펼친 채 시작)
+ * 를 가른다 — 둘 다 극장 행을 눌러 접고 펼 수 있는 토글은 동일하게 있고,
+ * 초기/날짜변경 시 펼침 상태의 기본값만 다르다.
  * 과제 안내/타이머/정답 판정/로깅만 이 래퍼가 얇게 얹는다.
  */
 export default function TheaterToggleTask({
@@ -99,10 +101,11 @@ export default function TheaterToggleTask({
     logEvent(ctx, "date_change", elapsed(), { date });
   };
 
-  // 설계서 1.6 "토글 조작 수(toggle_open/toggle_close, A에서만 집계)" —
-  // B는 전부 펼쳐져 있어 토글 자체가 없으므로 변형 A에서만 의미가 있다.
+  // 설계서 1.6 "토글 조작 수(toggle_open/toggle_close)" — B안도 토글 자체는
+  // 있고 기본값만 "전체 펼침"이라, 두 변형 모두에서 집계한다(2026-12-13
+  // 수정: B는 토글이 없다는 게 아니라 기본 열림 상태일 뿐이라는 피드백).
   const handleToggleTheater = (theaterName: string, nextExpanded: boolean) => {
-    if (step !== "active" || variant !== "A") return;
+    if (step !== "active") return;
     logEvent(ctx, nextExpanded ? "toggle_open" : "toggle_close", elapsed(), { theater: theaterName });
   };
 
