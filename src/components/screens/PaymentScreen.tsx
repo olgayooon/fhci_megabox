@@ -81,7 +81,11 @@ function PayBrand({ provider, labelClassName }: { provider: EasyPayProvider; lab
 function Toggle({ checked }: { checked: boolean }) {
   return (
     <div className="relative size-[17.727px] shrink-0">
-      <img alt="" className="absolute inset-0 block size-full" src={asset("toggle-off")} />
+      {checked ? (
+        <div className="absolute inset-0 rounded-full bg-[#6519dc]" />
+      ) : (
+        <img alt="" className="absolute inset-0 block size-full" src={asset("toggle-off")} />
+      )}
       {checked ? (
         <img
           alt=""
@@ -272,10 +276,14 @@ export default function PaymentScreen({
   const [discountTab, setDiscountTab] = useState<"coupon" | "point">("coupon");
   const [selectedDiscount, setSelectedDiscount] = useState<string | null>(null);
   const [autoApplyCoupon, setAutoApplyCoupon] = useState(false);
-  const [method, setMethodState] = useState<PaymentMethodId>("easy");
+  // 간편결제가 기본 선택돼 보이지 않도록, 결제수단은 참가자가 실제로
+  // 고르기 전까지 아무것도 선택되지 않은 상태(null)로 시작한다.
+  const [method, setMethodState] = useState<PaymentMethodId | null>(null);
   const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider>("npay");
   const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
-  const [agreeRequired, setAgreeRequired] = useState(true);
+  // 약관 동의 토글도 둘 다 체크 안 된 상태로 시작한다 — 전에는
+  // agreeRequired가 true로 시작해서 아무것도 안 해도 결제 가능 상태였다.
+  const [agreeRequired, setAgreeRequired] = useState(false);
   const [agreeRefundPolicy, setAgreeRefundPolicy] = useState(false);
   const [showTermsAlert, setShowTermsAlert] = useState(false);
   const [step, setStep] = useState<"form" | "provider">("form");
@@ -290,7 +298,8 @@ export default function PaymentScreen({
   };
 
   const price = seatCount * PRICE_PER_SEAT;
-  const canPay = agreeRequired;
+  // 결제수단을 고르고 필수 약관에 동의해야만 결제하기가 활성화된다.
+  const canPay = method !== null && agreeRequired;
 
   if (step === "provider") {
     return (
@@ -440,17 +449,19 @@ export default function PaymentScreen({
           <div className="flex items-baseline justify-between">
             <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">결제수단</p>
             <span className="whitespace-nowrap text-[11.818px] text-[#8a8a8f]">
-              {method === "joongang"
-                ? "JoongAng PAY"
-                : method === "card"
-                  ? "신용/체크카드"
-                  : method === "transfer"
-                    ? "퀵계좌이체"
-                    : method === "easy"
-                      ? EASY_PAY_LABELS[easyPayProvider]
-                      : method === "other"
-                        ? "기타결제"
-                        : "네이버페이"}
+              {method === null
+                ? "결제수단을 선택해주세요"
+                : method === "joongang"
+                  ? "JoongAng PAY"
+                  : method === "card"
+                    ? "신용/체크카드"
+                    : method === "transfer"
+                      ? "퀵계좌이체"
+                      : method === "easy"
+                        ? EASY_PAY_LABELS[easyPayProvider]
+                        : method === "other"
+                          ? "기타결제"
+                          : "네이버페이"}
             </span>
           </div>
 
@@ -660,6 +671,9 @@ export default function PaymentScreen({
                 type="button"
                 onClick={() => {
                   setShowTermsAlert(false);
+                  // canPay(결제수단 선택됨)를 통과해야만 여기 도달하므로
+                  // method는 항상 값이 있지만, 타입은 그대로 지켜본다.
+                  if (!method) return;
                   if (!(onTermsAgree?.(method, easyPayProvider) ?? true)) return;
                   setAgreeRequired(true);
                   if (method === "easy") {

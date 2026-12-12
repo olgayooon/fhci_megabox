@@ -88,7 +88,10 @@ export default function PaymentMethodTask({
   const taskStartRef = useRef(0);
   const methodChangesRef = useRef(0);
   const firstTapLoggedRef = useRef(false);
-  const lastMethodRef = useRef<PaymentMethodId>("easy");
+  // PaymentScreen의 결제수단은 이제 처음에 아무것도 선택돼 있지 않으므로
+  // (null), 참가자가 처음 고르는 수단(설령 그게 "easy"라도)이 변경으로
+  // 잡히도록 이 ref도 null에서 시작한다.
+  const lastMethodRef = useRef<PaymentMethodId | null>(null);
   const lastProviderRef = useRef<EasyPayProvider>("npay");
 
   const elapsed = () => Math.round(performance.now() - taskStartRef.current);

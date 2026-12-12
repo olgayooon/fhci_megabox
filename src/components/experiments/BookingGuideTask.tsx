@@ -18,24 +18,28 @@ type Step = "intro" | "list" | "people" | "seats" | "done";
 type GuideStage = "entry" | "exit" | null;
 
 const THEATER_LABEL = "광명AK플라자 컴포트 6관(Laser)";
-// "회차마다 빈 좌석이 다르다"는 사실과, 어느 좌석이 비어 있는지는 각
-// 회차의 좌석 배치도를 직접 열어봐야 알 수 있다는 과제 메커니즘을 명확히
-// 설명한다 — 이전 문구("스크린 앞쪽 가운데 구역이 비어 있는 회차")는 그
-// 구역이 화면에 별도로 표시되지 않아 참가자가 이해하기 어려웠다. 좌표를
-// 직접 적어(B~D행, 7~13번) 모호함을 없앴다.
+// 목표 좌석의 위치만 알려주고, "인원선택 바텀시트의 좌석 분포(미니맵)를
+// 보라"고는 지시하지 않는다 — 이 실험의 A/B 독립변수는 예매안내가 뜨는
+// 시점(진입 vs 이탈)이고, 참가자가 미니맵을 보고 판단하는지 아니면 매번
+// 좌석선택까지 들어가 확인하는지는 그 자체로 관찰해야 할 자연스러운 행동
+// 차이다(showtime_open 횟수·회차별 확인 시간이 측정하는 것). 미니맵을
+// 보라고 콕 집으면 그 자연 관찰이 깨진다. 구역은 "스크린 앞쪽 가운데"
+// (미니맵에서 눈에 잘 안 띔) 대신 "오른쪽 벽쪽 세로 중간"(미니맵에서도
+// 바로 보이는 위치, F~H행 15~16열)으로 옮겼다 — src/lib/experiment2Data.ts의
+// CENTER_ROWS/COLS 참고.
 const TASK_PROMPT = (
   <>
     <strong>12/16(수) 광명AK플라자</strong>에서 어벤져스: 둠스데이를 보려고 합니다.
     <br />
     <br />
-    회차마다 빈 좌석이 다릅니다. 회차를 하나씩 열어 좌석 배치도를 확인하면서,{" "}
-    <strong className="text-[#6519dc]">스크린과 가장 가까운 B~D행, 7~13번 좌석 구역</strong>에 나란히 빈 두 자리가 있는 회차를
+    회차마다 빈 좌석이 다릅니다.{" "}
+    <strong className="text-[#6519dc]">오른쪽 벽에 붙어있는 세로 중간쯤 좌석</strong>에 나란히 빈 두 자리가 있는 회차를
     찾아주세요.
     <br />
     <br />그 두 자리(<strong>2명</strong>)를 선택하고 결제 화면까지 진행하세요.
   </>
 );
-const WRONG_SEATS_MSG = "선택한 자리가 조건과 맞지 않습니다. 가운데 구역에서 나란히 빈 두 자리를 다시 선택해 주세요.";
+const WRONG_SEATS_MSG = "선택한 자리가 조건과 맞지 않습니다. 오른쪽 벽쪽 세로 중간 자리에서 나란히 빈 두 자리를 다시 선택해 주세요.";
 const WRONG_ROUND_MSG = "이 회차에는 조건에 맞는 좌석이 없습니다. 다른 회차를 선택해 주세요.";
 
 /**
@@ -230,32 +234,13 @@ export default function BookingGuideTask({
     );
   }
 
-  if (step === "people" && roundIndex !== null) {
-    const round = rounds[roundIndex];
-    return (
-      <>
-        <PersonSelectSheet
-          movieTitle="어벤져스: 둠스데이"
-          theaterLabel={THEATER_LABEL}
-          showtimeLabel={`12/16(수) ${round.time}`}
-          remainingSeats={round.remaining}
-          totalSeats={round.total}
-          hall="small"
-          onClose={() => {
-            setStep("list");
-            setRoundIndex(null);
-          }}
-          onConfirm={(nextCounts) => enterSeats(nextCounts)}
-        />
-        <TaskPromptButton prompt={TASK_PROMPT} />
-      </>
-    );
-  }
-
-  // step === "intro" | "list" — 둘 다 같은 MovieSelectScreen 위에서,
-  // intro일 때만 반투명 오버레이로 과제 안내 다이얼로그를 띄운다(실험 1·3과
-  // 동일한 패턴) — 이전에는 intro가 빈 백지 화면이라 "과제 미리보기"가
-  // 메인 플로우와 전혀 다르게 보였다.
+  // step === "intro" | "list" | "people" — 셋 다 같은 MovieSelectScreen(회차
+  // 목록)을 계속 띄워둔 채, 그 위에 다른 오버레이만 바꿔 얹는다 — 메인
+  // 플로우(MovieSelectPageClient)가 인원선택 바텀시트를 띄우는 방식과 동일.
+  // 전에는 "people" 단계에서 화면 전체를 PersonSelectSheet 하나로
+  // 바꿔치기해서 뒤에 아무것도 없이 시트만 떠 있었고, 그래서 시트 위쪽
+  // (헤더가 보여야 할 자리)이 텅 비어 깨져 보였다.
+  const round = roundIndex !== null ? rounds[roundIndex] : null;
   return (
     <PhoneFrame
       overlay={
@@ -274,6 +259,20 @@ export default function BookingGuideTask({
               </button>
             </div>
           </div>
+        ) : step === "people" && round ? (
+          <PersonSelectSheet
+            movieTitle="어벤져스: 둠스데이"
+            theaterLabel={THEATER_LABEL}
+            showtimeLabel={`12/16(수) ${round.time}`}
+            remainingSeats={round.remaining}
+            totalSeats={round.total}
+            hall="small"
+            onClose={() => {
+              setStep("list");
+              setRoundIndex(null);
+            }}
+            onConfirm={(nextCounts) => enterSeats(nextCounts)}
+          />
         ) : blocked ? (
           <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
         ) : null
