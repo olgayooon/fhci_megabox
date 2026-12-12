@@ -288,6 +288,7 @@ export default function BookingGuideTask({
         }}
         onClose={() => blockedClick("close")}
         closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" />}
+        onSpecialBlocked={() => blockedClick("special_segment")}
       />
     </PhoneFrame>
   );

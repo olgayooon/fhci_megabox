@@ -193,7 +193,7 @@ function AuditoriumRow({
         <p className="whitespace-nowrap text-[12.24px] font-bold text-[#1a1a1a]">{auditorium.name}</p>
         <p className="whitespace-nowrap text-[12.24px] text-[#1a1a1a]">{auditorium.format}</p>
       </div>
-      <div className="mt-[8px] flex flex-wrap gap-x-[8.6px] gap-y-[8.87px]">
+      <div className="mt-[8px] flex flex-wrap gap-[12px]">
         {auditorium.showtimes.map((slot) => (
           <TimeSlotCard key={slot.time} slot={slot} onSelect={(s) => onSelectShowtime?.(auditorium, s)} />
         ))}
@@ -270,6 +270,7 @@ export default function MovieSelectScreen({
   onClose,
   onDateChange,
   closeButton,
+  onSpecialBlocked,
 }: {
   dataset?: Dataset;
   /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
@@ -283,6 +284,8 @@ export default function MovieSelectScreen({
   onDateChange?: (date: "16" | "17") => void;
   /** 실험에서 헤더의 "닫기"(X) 자리를 대신 쓸 요소 — 주어지면 X 대신 이걸 그 자리에 렌더링한다(메인 플로우는 생략해서 그대로 X를 쓴다). */
   closeButton?: ReactNode;
+  /** 주어지면 "특별관" 세그먼트를 눌러도 전환하지 않고 이 콜백만 호출한다(실험1·2: 올바른 진입경로가 아님을 안내). 메인 플로우는 생략해서 그대로 전환된다. */
+  onSpecialBlocked?: () => void;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
   const theaters = useMemo(
@@ -347,7 +350,10 @@ export default function MovieSelectScreen({
       {/* Theater pills */}
       <div className="mt-[16px] flex items-center justify-between px-[18.15px]">
         <div className="flex gap-[6.33px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {THEATER_NAMES.map((pill) => (
+          {/* 실험2처럼 theatersOverride로 단일 극장만 줄 때는 그 극장 이름만
+              남긴다 — 설계서 원본 5극장 목록(THEATER_NAMES)을 그대로 보여주면
+              실제로 고를 수 있는 극장과 안 맞아 혼란을 준다. */}
+          {(theatersOverride ? theaters.map((t) => t.name) : THEATER_NAMES).map((pill) => (
             <span
               key={pill}
               className="flex h-[29.545px] shrink-0 items-center justify-center whitespace-nowrap rounded-[14.773px] bg-[#6519dc] px-[14px] text-[13.506px] font-medium text-white"
@@ -408,7 +414,7 @@ export default function MovieSelectScreen({
         </button>
         <button
           type="button"
-          onClick={() => setSegment("special")}
+          onClick={() => (onSpecialBlocked ? onSpecialBlocked() : setSegment("special"))}
           className={`flex flex-1 items-center justify-center rounded-[4.221px] ${
             segment === "special" ? "bg-white shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]" : ""
           }`}

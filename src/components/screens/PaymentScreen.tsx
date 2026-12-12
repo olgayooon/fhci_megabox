@@ -586,11 +586,11 @@ export default function PaymentScreen({
               onClick={() => setShowEasyPaySheet(true)}
               className="mt-[12px] flex h-[43.474px] w-full items-center justify-between rounded-[3.377px] border-[0.844px] border-solid border-[#d3d3d8] bg-white px-[11.4px]"
             >
-              {easyPayProvider ? (
-                <PayTile provider={easyPayProvider} />
-              ) : (
-                <span className="whitespace-nowrap text-[13.5px] text-[#b0b0b5]">간편결제 수단을 선택해주세요!</span>
-              )}
+              <span
+                className={`whitespace-nowrap text-[13.5px] ${easyPayProvider ? "font-bold text-[#111]" : "text-[#b0b0b5]"}`}
+              >
+                {easyPayProvider ? EASY_PAY_LABELS[easyPayProvider] : "간편결제 수단을 선택해주세요!"}
+              </span>
               <img alt="" className="h-[5.91px] w-[11.82px]" src={asset("chevron-right")} />
             </button>
           ) : null}
@@ -621,24 +621,6 @@ export default function PaymentScreen({
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => setMethod("naverpay")}
-            className={`mt-[16px] flex h-[43.474px] w-full items-center justify-between rounded-[3.377px] border-[0.844px] border-solid bg-white px-[11.4px] ${
-              method === "naverpay" ? "border-[1.477px] border-[#6519dc]" : "border-[#d3d3d8]"
-            }`}
-          >
-            <span className="whitespace-nowrap text-[15.195px] text-[#111]">네이버페이</span>
-            <img alt="" className="h-[5.91px] w-[11.82px]" src={asset("chevron-right")} />
-          </button>
-
-          <div className="mt-[16px] space-y-[8px] text-[11.818px] leading-[18.149px] text-[#8a8a8f]">
-            <p>• 네이버페이 결제 시, 카드사 할인 및 포인트 사용이 불가할 수 있습니다.</p>
-            <p>
-              • 네이버페이 결제 시 결제금액의 최대 1%가 적립됩니다. (네이버 유입 1% / 기타경로 0.2%)
-            </p>
-            <p>• 상기 적립율은 2023년 6월 1일 결제 건부터 적용됩니다.</p>
-          </div>
         </div>
 
         {/* 약관동의 */}
