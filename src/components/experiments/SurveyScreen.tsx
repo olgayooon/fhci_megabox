@@ -27,7 +27,7 @@ function QuestionBlock({
 }) {
   return (
     <div className="border-b border-[#eee] py-[16px]">
-      <p className="text-[13.5px] leading-[19px] text-[#111]">{question.text}</p>
+      <p className="whitespace-pre-line text-[13.5px] leading-[19px] text-[#111]">{question.text}</p>
 
       {question.type === "likert7" ? (
         <div className="mt-[12px]">

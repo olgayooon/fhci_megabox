@@ -299,13 +299,6 @@ export const EXP4_SURVEY: ExperimentSurveySchema = {
       text: "평소 영화 예매 시 주로 쓰는 결제 수단은 무엇입니까?",
       options: ["신용/체크카드", "네이버페이", "카카오페이", "KB Pay", "기타 간편결제", "잘 모름"],
     },
-    {
-      id: "all_options_visible_complex",
-      type: "likert7",
-      text: "B안처럼 결제 수단이 한 화면에 모두 보이는 것이 복잡하게 느껴졌습니까?",
-      lowLabel: AGREE_LOW,
-      highLabel: AGREE_HIGH,
-    },
   ],
 };
 
@@ -318,7 +311,7 @@ export const FINAL_SURVEY_QUESTIONS: SurveyQuestion[] = [
   {
     id: "interview_willingness",
     type: "yesno",
-    text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요? 참여해주시는 3분께 BHC 쿠폰을 드립니다. (비대면/대면 모두 가능하며 일정은 조정할 수 있습니다. 인터뷰 대상자로 선정되면 앞서 입력해 주신 연락처로 연락드리겠습니다.)",
+    text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요?\n참여해주시는 3분께 BHC 쿠폰을 드립니다.\n- 비대면/대면 모두 가능하며 일정은 조정할 수 있습니다.\n- 인터뷰 대상자로 선정되면 앞서 입력해 주신 연락처로 연락드리겠습니다.",
   },
 ];
 

@@ -339,11 +339,7 @@ export default function SessionPage() {
       <PhoneFrame>
         <SurveyScreen
           title={roundLabel ? `${exp.title} · ${roundLabel} · 비교 문항` : `${exp.title} · 비교 문항`}
-          intro={
-            <>
-              방금 두 화면에서 겪은 과제에 대해 여쭤볼게요. A, B 이름 대신 <strong>화면 1, 화면 2</strong>로 안내합니다.
-            </>
-          }
+          intro={<>방금 두 화면에서 겪은 과제에 대해 여쭤볼게요.</>}
           sections={[{ label: "비교 문항", questions: surveySchema.comparison }]}
           submitLabel={
             roundIndex + 1 < exp.tasks.length
