@@ -149,8 +149,8 @@ export default function TheaterToggleTask({
         onDateChange={handleDateChange}
         onSelectShowtime={handleSelectShowtime}
         onClose={() => blockedClick("close")}
+        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" />}
       />
-      {step === "active" ? <TaskPromptButton prompt={TASK_PROMPT} /> : null}
     </PhoneFrame>
   );
 }

@@ -152,8 +152,11 @@ export default function SurveyScreen({
 
   const keyFor = (sectionIndex: number, questionId: string) => `s${sectionIndex}.${questionId}`;
 
+  const isVisible = (section: Section, sectionIndex: number, q: SurveyQuestion) =>
+    !q.showIf || answers[keyFor(sectionIndex, q.showIf.questionId)] === q.showIf.equals;
+
   const allRequiredAnswered = sections.every((section, si) =>
-    section.questions.every((q) => isAnswered(q, answers[keyFor(si, q.id)])),
+    section.questions.every((q) => !isVisible(section, si, q) || isAnswered(q, answers[keyFor(si, q.id)])),
   );
 
   return (
@@ -166,14 +169,16 @@ export default function SurveyScreen({
         {sections.map((section, si) => (
           <div key={si}>
             <p className="mt-[18px] text-[13.5px] font-bold text-[#6519dc]">{section.label}</p>
-            {section.questions.map((q) => (
-              <QuestionBlock
-                key={`${si}.${q.id}`}
-                question={q}
-                value={answers[keyFor(si, q.id)]}
-                onChange={(v) => setAnswers((prev) => ({ ...prev, [keyFor(si, q.id)]: v }))}
-              />
-            ))}
+            {section.questions
+              .filter((q) => isVisible(section, si, q))
+              .map((q) => (
+                <QuestionBlock
+                  key={`${si}.${q.id}`}
+                  question={q}
+                  value={answers[keyFor(si, q.id)]}
+                  onChange={(v) => setAnswers((prev) => ({ ...prev, [keyFor(si, q.id)]: v }))}
+                />
+              ))}
           </div>
         ))}
       </div>

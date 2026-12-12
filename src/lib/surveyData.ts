@@ -4,6 +4,9 @@
  * 동일하게 적용), "비교 문항"은 두 화면을 모두 겪은 뒤 한 번만 묻는다.
  */
 
+/** 같은 섹션의 다른 문항 답에 따라 이 문항을 보여줄지 정한다 — 예: "메가박스로 예매해 본 적 없음"이면 뒤의 관련 문항은 건너뛴다. */
+export type ShowIf = { questionId: string; equals: Answer };
+
 export type Likert7Question = {
   id: string;
   type: "likert7";
@@ -11,14 +14,31 @@ export type Likert7Question = {
   lowLabel: string;
   highLabel: string;
   tag?: string;
+  showIf?: ShowIf;
 };
-export type YesNoQuestion = { id: string; type: "yesno"; text: string; tag?: string };
-export type ChoiceQuestion = { id: string; type: "choice"; text: string; options: string[]; tag?: string };
-export type TextQuestion = { id: string; type: "text"; text: string; tag?: string };
+export type YesNoQuestion = { id: string; type: "yesno"; text: string; tag?: string; showIf?: ShowIf };
+export type ChoiceQuestion = { id: string; type: "choice"; text: string; options: string[]; tag?: string; showIf?: ShowIf };
+export type TextQuestion = { id: string; type: "text"; text: string; tag?: string; showIf?: ShowIf };
 /** "어느 화면이 더 편했나요?" 류 — 참가자에게는 "화면 1"/"화면 2"만 보여준다. */
-export type PreferenceQuestion = { id: string; type: "preference"; text: string; options: ["화면 1", "화면 2"] | ["화면 1", "화면 2", "차이 없음"]; tag?: string };
+export type PreferenceQuestion = {
+  id: string;
+  type: "preference";
+  text: string;
+  options: ["화면 1", "화면 2"] | ["화면 1", "화면 2", "차이 없음"];
+  tag?: string;
+  showIf?: ShowIf;
+};
 /** Likert 문항 + 선택적 이유 서술(주관식)을 한 쌍으로 묻는다. */
-export type LikertWithReasonQuestion = { id: string; type: "likertWithReason"; text: string; lowLabel: string; highLabel: string; reasonPrompt: string; tag?: string };
+export type LikertWithReasonQuestion = {
+  id: string;
+  type: "likertWithReason";
+  text: string;
+  lowLabel: string;
+  highLabel: string;
+  reasonPrompt: string;
+  tag?: string;
+  showIf?: ShowIf;
+};
 
 export type SurveyQuestion =
   | Likert7Question
@@ -36,10 +56,32 @@ export type Answer = string | number;
 export const INTAKE_QUESTIONS: SurveyQuestion[] = [
   { id: "booking_frequency", type: "choice", text: "모바일로 영화 예매를 얼마나 자주 하나요?", options: ["거의 안 함", "분기 1회", "월 1회", "월 2회 이상"] },
   { id: "megabox_experience", type: "yesno", text: "메가박스 앱이나 모바일웹으로 예매해 본 적이 있나요?" },
-  { id: "preferred_theater_usage", type: "choice", text: "메가박스 앱에서 선호극장을 설정해 쓰나요? 몇 개 설정해 쓰나요?", options: ["안 씀", "1~2개", "3~4개", "5개"], tag: "실험 1" },
-  { id: "cancel_ticket_search", type: "yesno", text: "취소표를 찾으려고 날짜별 회차를 반복해서 확인해 본 적이 있나요?", tag: "실험 1" },
-  { id: "guide_popup_reading", type: "choice", text: "예매 중 뜨는 예매안내 팝업을 평소에 읽나요?", options: ["항상 읽음", "가끔 읽음", "거의 안 읽음"], tag: "실험 2" },
-  { id: "multi_showtime_check", type: "yesno", text: "원하는 좌석이 없어서 다른 회차를 여러 개 눌러 본 적이 있나요?", tag: "실험 2" },
+  {
+    id: "preferred_theater_usage",
+    type: "choice",
+    text: "메가박스 앱에서 선호극장을 설정해 쓰나요? 몇 개 설정해 쓰나요?",
+    options: ["안 씀", "1~2개", "3~4개", "5개"],
+    showIf: { questionId: "megabox_experience", equals: "예" },
+  },
+  {
+    id: "cancel_ticket_search",
+    type: "yesno",
+    text: "취소표를 찾으려고 날짜별 회차를 반복해서 확인해 본 적이 있나요?",
+    showIf: { questionId: "megabox_experience", equals: "예" },
+  },
+  {
+    id: "guide_popup_reading",
+    type: "choice",
+    text: "예매 중 뜨는 예매안내 팝업을 평소에 읽나요?",
+    options: ["항상 읽음", "가끔 읽음", "거의 안 읽음"],
+    showIf: { questionId: "megabox_experience", equals: "예" },
+  },
+  {
+    id: "multi_showtime_check",
+    type: "yesno",
+    text: "원하는 좌석이 없어서 다른 회차를 여러 개 눌러 본 적이 있나요?",
+    showIf: { questionId: "megabox_experience", equals: "예" },
+  },
 ];
 
 // ---------------------------------------------------------------------------

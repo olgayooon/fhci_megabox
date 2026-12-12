@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 import SunBadge from "@/components/phone/SunBadge";
@@ -268,6 +268,7 @@ export default function MovieSelectScreen({
   onSelectShowtime,
   onClose,
   onDateChange,
+  closeButton,
 }: {
   dataset?: Dataset;
   /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
@@ -277,6 +278,8 @@ export default function MovieSelectScreen({
   onSelectShowtime?: (theater: Theater, auditorium: Auditorium, slot: Showtime, date: "16" | "17") => void;
   onClose?: () => void;
   onDateChange?: (date: "16" | "17") => void;
+  /** 실험에서 헤더의 "닫기"(X) 자리를 대신 쓸 요소 — 주어지면 X 대신 이걸 그 자리에 렌더링한다(메인 플로우는 생략해서 그대로 X를 쓴다). */
+  closeButton?: ReactNode;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
   const theaters = useMemo(() => buildTheaters(dataset, date, scaleSeatCounts), [dataset, date, scaleSeatCounts]);
@@ -305,10 +308,12 @@ export default function MovieSelectScreen({
         <p className="absolute left-[116.49px] top-[65.21px] whitespace-nowrap text-[16.039px] font-bold text-white">
           영화별 예매
         </p>
-        <button type="button" onClick={onClose} aria-label="닫기" className="absolute left-[352px] top-[66.7px] size-[16.04px]">
-          <img alt="" className="absolute inset-0 block size-full" src={asset("menu1")} />
-          <img alt="" className="absolute inset-0 block size-full" src={asset("menu2")} />
-        </button>
+        {closeButton ?? (
+          <button type="button" onClick={onClose} aria-label="닫기" className="absolute left-[352px] top-[66.7px] size-[16.04px]">
+            <img alt="" className="absolute inset-0 block size-full" src={asset("menu1")} />
+            <img alt="" className="absolute inset-0 block size-full" src={asset("menu2")} />
+          </button>
+        )}
       </div>
 
       {/* Selected movie */}

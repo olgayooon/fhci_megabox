@@ -231,11 +231,7 @@ export default function BookingGuideTask({
         <StatusBar time="11:28" dark />
         <div className="mt-[8px] flex items-center justify-between">
           <span className="whitespace-nowrap border-b-[2px] border-white pb-[2px] text-[15px] font-bold text-white">영화별예매</span>
-          <button type="button" onClick={() => blockedClick("close")} aria-label="닫기" className="size-[18px] text-white">
-            <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
-              <path d="M4 4 L16 16 M16 4 L4 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
+          <TaskPromptButton prompt={TASK_PROMPT} variant="headerFlex" />
         </div>
       </div>
 
