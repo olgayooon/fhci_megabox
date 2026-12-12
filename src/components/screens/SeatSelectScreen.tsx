@@ -527,6 +527,7 @@ export default function SeatSelectScreen({
   bookedSeatOverride,
   zoneGrid = false,
   redDotSeat,
+  initialSelectedSeats,
   onBack,
   onConfirm,
   onSeatToggle,
@@ -544,6 +545,8 @@ export default function SeatSelectScreen({
   initialSenior?: number;
   /** 지정하면 remainingSeats/totalSeats 비율 계산 대신 이 좌석 집합을 그대로 예약됨으로 쓴다(실험 2처럼 특정 좌석이 비어 있어야 하는 과제용). */
   bookedSeatOverride?: Set<string>;
+  /** 지정하면 화면에 들어올 때부터 이 좌석들이 이미 선택된 상태로 시작한다(실험 4: "좌석선택 화면에 좌석이 선택된 상태이며 결제하기가 활성화되어 있다"). */
+  initialSelectedSeats?: string[];
   /** 실험 3(설계서 3장) B 변형: 움직이는 보라 뷰포트 박스 대신 고정 4x4 구역 색을 좌석판·미니맵에 칠한다. */
   zoneGrid?: boolean;
   /** 실험 3 T2: 미니맵에서만 정답 좌석을 빨간 점으로 표시한다. */
@@ -575,7 +578,11 @@ export default function SeatSelectScreen({
   const [peopleSheetOpen, setPeopleSheetOpen] = useState(false);
   const requiredSeatCount = peopleTotal(counts);
 
-  const [selection, setSelection] = useState<Selection>({ ids: [], groups: {} });
+  const [selection, setSelection] = useState<Selection>(() => {
+    if (!initialSelectedSeats || initialSelectedSeats.length === 0) return { ids: [], groups: {} };
+    const groups = Object.fromEntries(initialSelectedSeats.map((id) => [id, initialSelectedSeats]));
+    return { ids: [...initialSelectedSeats], groups };
+  });
   const canConfirm = selection.ids.length === requiredSeatCount && requiredSeatCount > 0;
   // Mirrors the reference: the price only ever shows the real total once
   // selection is complete, not a running partial sum while picking seats.
@@ -767,7 +774,7 @@ export default function SeatSelectScreen({
       </div>
 
       {/* Seat map (pans both ways, like a real cinema seat chart) */}
-      <div ref={scrollRef} onScroll={flashMinimap} className="relative flex-1 overflow-auto">
+      <div ref={scrollRef} onScroll={flashMinimap} className="no-scrollbar relative flex-1 overflow-auto">
         <div className="relative" style={{ width: hallConfig.canvasWidth + 48, height: hallConfig.canvasHeight + 96, padding: "56px 24px 0" }}>
           <img
             alt=""

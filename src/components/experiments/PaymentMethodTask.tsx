@@ -28,7 +28,7 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
     provider: "npay",
     prompt: (
       <>
-        좌석 <strong>F5, F6</strong>을 선택하고
+        좌석 <strong>F5, F6</strong>이 이미 선택되어 있습니다.
         <br />
         결제 화면으로 이동하세요.
         <br />
@@ -122,16 +122,9 @@ export default function PaymentMethodTask({
 
   // 타이머는 설계서 의도대로 "결제하기"를 눌러 결제 화면으로 넘어가는
   // 시점부터 잰다 — 좌석선택 자체는 이 실험이 측정하는 대상이 아니다.
-  // 단, 지정된 F5·F6이 아닌 다른 좌석을 고른 경우에는 결제 화면으로
-  // 넘어가지 않고 다시 고르라고 안내한다.
+  // 좌석은 F5·F6으로 이미 선택된 상태로 화면에 들어오므로(아래
+  // initialSelectedSeats), 별도의 좌석 검증 없이 그대로 진행한다.
   const confirmSeats = (seatIds: string[]) => {
-    const picked = [...seatIds].sort();
-    const expected = [...INSTRUCTED_SEATS].sort();
-    const matches = picked.length === expected.length && picked.every((s, i) => s === expected[i]);
-    if (!matches) {
-      window.alert(`좌석 ${INSTRUCTED_SEATS.join(", ")}을 선택해주세요. 다시 선택해 주세요.`);
-      return;
-    }
     setSeatCount(seatIds.length);
     taskStartRef.current = performance.now();
     firstTapLoggedRef.current = false;
@@ -163,6 +156,13 @@ export default function PaymentMethodTask({
       methodChangesRef.current += 1;
       logEvent(ctx, "method_change", elapsed(), { to: `easy:${p}` });
     }
+  };
+
+  // 설계서 4.5 "시트 이벤트: A에서 popup_open, popup_close(바텀시트 노출
+  // 시간)" — B는 바텀시트가 없으므로(중앙 팝업) 이 콜백 자체가 호출되지
+  // 않는다.
+  const handleEasyPaySheetToggle = (open: boolean) => {
+    logEvent(ctx, open ? "popup_open" : "popup_close", elapsed(), { element_id: "easy_pay_sheet" });
   };
 
   const handleTermsAgree = (method: PaymentMethodId, provider: EasyPayProvider) => {
@@ -199,12 +199,15 @@ export default function PaymentMethodTask({
     return (
       <>
         <PaymentScreen
+          theaterLabel="광명AK플라자 컴포트 6관(Laser)·2D(자막)"
+          showtimeLabel="2026.12.16 (수) 20:00 ~ 22:00"
           seatCountLabel={`성인 ${seatCount}`}
           seatCount={seatCount}
           variant={variant}
           onMethodChange={handleMethodChange}
           onProviderChange={handleProviderChange}
           onTermsAgree={handleTermsAgree}
+          onEasyPaySheetToggle={handleEasyPaySheetToggle}
           onBack={() => blockedClick("back")}
           onConfirm={() => setStep("done")}
         />
@@ -246,6 +249,7 @@ export default function PaymentMethodTask({
         showtimeLabel="12/16(수) 20:00"
         hall="small"
         initialAdult={2}
+        initialSelectedSeats={INSTRUCTED_SEATS}
         onBack={() => blockedClick("back")}
         onConfirm={(seatIds) => confirmSeats(seatIds)}
       />

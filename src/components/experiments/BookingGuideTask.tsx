@@ -10,7 +10,7 @@ import PersonSelectSheet from "@/components/phone/PersonSelectSheet";
 import SeatSelectScreen, { type Counts } from "@/components/screens/SeatSelectScreen";
 import MovieSelectScreen, { type Theater } from "@/components/screens/MovieSelectScreen";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
-import { ANSWER_ROUND_INDEX, bookedSeatsFor, isWithinCenter, roundsFor, type Dataset } from "@/lib/experiment2Data";
+import { ANSWER_ROUND_INDEX, bookedSeatsFor, isWithinTarget, roundsFor, type Dataset } from "@/lib/experiment2Data";
 import { viewportTag } from "@/lib/sessionAssignment";
 
 type Variant = "A" | "B";
@@ -24,35 +24,40 @@ const THEATER_LABEL = "광명AK플라자 컴포트 6관(Laser)";
 // 좌석선택까지 들어가 확인하는지는 그 자체로 관찰해야 할 자연스러운 행동
 // 차이다(showtime_open 횟수·회차별 확인 시간이 측정하는 것). 미니맵을
 // 보라고 콕 집으면 그 자연 관찰이 깨진다. 구역은 "스크린 앞쪽 가운데"
-// (미니맵에서 눈에 잘 안 띔) 대신 "오른쪽 벽쪽 세로 중간"(미니맵에서도
-// 바로 보이는 위치, F~H행 15~16열)으로 옮겼다 — src/lib/experiment2Data.ts의
-// CENTER_ROWS/COLS 참고.
-const TASK_PROMPT = (
-  <>
-    <strong>12/16(수) 광명AK플라자</strong>에서
-    <br />
-    어벤져스: 둠스데이를
-    <br />
-    보려고 합니다.
-    <br />
-    <br />
-    회차마다 빈 좌석이 다릅니다.
-    <br />
-    <strong className="text-[#6519dc]">오른쪽 벽에 붙어있는</strong>
-    <br />
-    <strong className="text-[#6519dc]">세로 중간쯤 좌석</strong>에
-    <br />
-    나란히 빈 두 자리가 있는 회차를
-    <br />
-    찾아주세요.
-    <br />
-    <br />
-    그 두 자리(<strong>2명</strong>)를
-    <br />
-    선택하고 결제 화면까지 진행하세요.
-  </>
-);
-const WRONG_SEATS_MSG = "선택한 자리가 조건과 맞지 않습니다. 오른쪽 벽쪽 세로 중간 자리에서 나란히 빈 두 자리를 다시 선택해 주세요.";
+// (미니맵에서 눈에 잘 안 띔) 대신 벽쪽 세로 중간(미니맵에서도 바로 보이는
+// 위치, F~H행)으로 옮겼다 — 파일럿 피드백: 참가자가 화면 1에서 외운 자리를
+// 화면 2에서도 그대로 재사용하지 못하도록, 변형마다 반대쪽 벽을 타깃으로
+// 둔다(A=왼쪽 벽, B=오른쪽 벽). src/lib/experiment2Data.ts의 TARGET_COLS 참고.
+const WALL_LABEL: Record<Variant, string> = { A: "왼쪽", B: "오른쪽" };
+
+function taskPromptFor(variant: Variant) {
+  const wall = WALL_LABEL[variant];
+  return (
+    <>
+      <strong>12/16(수) 광명AK플라자</strong>에서
+      <br />
+      어벤져스: 둠스데이를
+      <br />
+      보려고 합니다.
+      <br />
+      <br />
+      회차마다 빈 좌석이 다릅니다.
+      <br />
+      <strong className="text-[#6519dc]">{wall} 벽에 붙어있는</strong>
+      <br />
+      <strong className="text-[#6519dc]">세로 중간 좌석</strong>에
+      <br />
+      나란히 빈 두 자리가 있는 회차를
+      <br />
+      찾아주세요.
+      <br />
+      <br />
+      그 두 자리(<strong>2명</strong>)를
+      <br />
+      선택하고 결제 화면까지 진행하세요.
+    </>
+  );
+}
 const WRONG_ROUND_MSG = "이 회차에는 조건에 맞는 좌석이 없습니다. 다른 회차를 선택해 주세요.";
 
 /**
@@ -167,6 +172,16 @@ export default function BookingGuideTask({
     }
   };
 
+  // 설계서 2.5 "회차별 확인 시간: 회차 카드 tap부터 시트를 닫는
+  // popup_close까지" — 결제까지 이어지지 않고 이 회차를 포기하고 목록으로
+  // 돌아갈 때(인원선택 시트를 닫거나 좌석선택에서 뒤로가기)마다 호출해,
+  // showtime_open과 짝을 맞춘다.
+  const closeShowtime = () => {
+    if (roundIndex !== null) logEvent(ctx, "showtime_close", elapsed(), { round: roundIndex });
+    setStep("list");
+    setRoundIndex(null);
+  };
+
   const enterSeats = (nextCounts: Record<"adult" | "teen" | "senior", number>) => {
     setCounts(nextCounts);
     setStep("seats");
@@ -189,19 +204,18 @@ export default function BookingGuideTask({
 
   const submitPayment = (seatIds: string[]) => {
     const rightRound = roundIndex === ANSWER_ROUND_INDEX;
-    const correct = rightRound && seatIds.length === 2 && seatIds.every(isWithinCenter);
+    const correct = rightRound && seatIds.length === 2 && seatIds.every((id) => isWithinTarget(id, variant));
     logEvent(ctx, "pay_attempt", elapsed(), { round: roundIndex, seats: seatIds, correct });
     if (!correct) {
       logEvent(ctx, "wrong_submit", elapsed(), { round: roundIndex, seats: seatIds });
       if (rightRound) {
         // 회차는 맞게 골랐지만 좌석이 조건에 안 맞는 경우 — 처음(회차목록)으로
         // 돌아가지 않고 같은 좌석선택 화면에서 다시 고르게 둔다.
-        window.alert(WRONG_SEATS_MSG);
+        window.alert(`선택한 자리가 조건과 맞지 않습니다. ${WALL_LABEL[variant]} 벽 세로 중간 자리에서 나란히 빈 두 자리를 다시 선택해 주세요.`);
         return;
       }
       window.alert(WRONG_ROUND_MSG);
-      setRoundIndex(null);
-      setStep("list");
+      closeShowtime();
       return;
     }
     if (variant === "A") {
@@ -250,18 +264,15 @@ export default function BookingGuideTask({
             hall="small"
             remainingSeats={round.remaining}
             totalSeats={round.total}
-            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex)}
+            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex, variant)}
             initialAdult={counts.adult}
             initialTeen={counts.teen}
             initialSenior={counts.senior}
-            onBack={() => {
-              setStep("list");
-              setRoundIndex(null);
-            }}
+            onBack={closeShowtime}
             onConfirm={(seatIds) => submitPayment(seatIds)}
           />
         </PhoneFrame>
-        <TaskPromptButton prompt={TASK_PROMPT} onOpen={pauseTimer} onClose={resumeTimer} />
+        <TaskPromptButton prompt={taskPromptFor(variant)} onOpen={pauseTimer} onClose={resumeTimer} />
       </>
     );
   }
@@ -282,7 +293,7 @@ export default function BookingGuideTask({
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
               <p className="mt-[8px] text-[11px] leading-[16px] text-[#999]">{TASK_PROMPT_SUBTITLE}</p>
-              <p className="mt-[14px] text-[13.5px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
+              <p className="mt-[14px] text-[13.5px] leading-[21px] text-[#333]">{taskPromptFor(variant)}</p>
               <button
                 type="button"
                 onClick={startTask}
@@ -304,11 +315,8 @@ export default function BookingGuideTask({
             remainingSeats={round.remaining}
             totalSeats={round.total}
             hall="small"
-            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex as number)}
-            onClose={() => {
-              setStep("list");
-              setRoundIndex(null);
-            }}
+            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex as number, variant)}
+            onClose={closeShowtime}
             onConfirm={(nextCounts) => enterSeats(nextCounts)}
           />
         ) : blocked ? (
@@ -325,7 +333,7 @@ export default function BookingGuideTask({
           if (i >= 0) openShowtime(i);
         }}
         onClose={() => blockedClick("close")}
-        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" onOpen={pauseTimer} onClose={resumeTimer} />}
+        closeButton={<TaskPromptButton prompt={taskPromptFor(variant)} variant="headerInline" onOpen={pauseTimer} onClose={resumeTimer} />}
         onSpecialBlocked={() => blockedClick("special_segment")}
       />
     </PhoneFrame>

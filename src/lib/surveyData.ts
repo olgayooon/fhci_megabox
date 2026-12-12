@@ -4,8 +4,8 @@
  * 동일하게 적용), "비교 문항"은 두 화면을 모두 겪은 뒤 한 번만 묻는다.
  */
 
-/** 같은 섹션의 다른 문항 답에 따라 이 문항을 보여줄지 정한다 — 예: "메가박스로 예매해 본 적 없음"이면 뒤의 관련 문항은 건너뛴다. */
-export type ShowIf = { questionId: string; equals: Answer };
+/** 같은 섹션의 다른 문항 답에 따라 이 문항을 보여줄지 정한다 — 예: "메가박스로 예매해 본 적 없음"이면 뒤의 관련 문항은 건너뛴다. equals는 "이 값일 때만", notEquals는 "이 값이 아닐 때만"(예: "차이 없음"을 고른 경우는 제외) 보여준다. */
+export type ShowIf = { questionId: string; equals?: Answer; notEquals?: Answer };
 
 export type Likert7Question = {
   id: string;
@@ -18,6 +18,8 @@ export type Likert7Question = {
 };
 export type YesNoQuestion = { id: string; type: "yesno"; text: string; tag?: string; showIf?: ShowIf };
 export type ChoiceQuestion = { id: string; type: "choice"; text: string; options: string[]; tag?: string; showIf?: ShowIf };
+/** 복수 선택(체크박스) — 답은 "옵션1; 옵션2" 형태의 문자열로 저장한다. */
+export type MultiChoiceQuestion = { id: string; type: "multiChoice"; text: string; options: string[]; tag?: string; showIf?: ShowIf };
 /** required가 true인 주관식만 답을 채워야 다음으로 넘어간다 — 그 외 주관식(소감 등)은 전부 선택 응답. */
 export type TextQuestion = { id: string; type: "text"; text: string; required?: boolean; tag?: string; showIf?: ShowIf };
 /** "어느 화면이 더 편했나요?" 류 — 참가자에게는 "화면 1"/"화면 2"만 보여준다. */
@@ -45,6 +47,7 @@ export type SurveyQuestion =
   | Likert7Question
   | YesNoQuestion
   | ChoiceQuestion
+  | MultiChoiceQuestion
   | TextQuestion
   | PreferenceQuestion
   | LikertWithReasonQuestion;
@@ -109,6 +112,21 @@ export type ExperimentSurveySchema = {
 // ---------------------------------------------------------------------------
 // 7.3 실험 1. 토글 개선
 // ---------------------------------------------------------------------------
+const EXP1_LIKED_OPTIONS = [
+  "필요한 회차를 찾는 데 누르는 횟수가 적었다",
+  "회차가 한눈에 들어왔다",
+  "날짜를 바꿔도 토글을 다시 펼칠 필요가 없었다",
+  "여러 극장의 회차를 보려고 극장을 하나씩 열지 않아도 됐다",
+  "기타",
+];
+const EXP1_DISLIKED_OPTIONS = [
+  "필요한 회차를 찾으려고 클릭해야 하는 횟수가 많았다",
+  "회차가 한눈에 들어오지 않았다",
+  "날짜를 바꿀 때마다 토글을 다시 펼쳐야 했다",
+  "여러 극장의 회차를 보려고 극장을 하나씩 열기 번거로웠다",
+  "기타",
+];
+
 export const EXP1_SURVEY: ExperimentSurveySchema = {
   perScreen: [
     { id: "ease", type: "likert7", text: "이 과제는 얼마나 쉬웠나요?", lowLabel: EASE_LOW, highLabel: EASE_HIGH, tag: "난이도 체감" },
@@ -119,12 +137,29 @@ export const EXP1_SURVEY: ExperimentSurveySchema = {
   ],
   comparison: [
     { id: "preferred_screen", type: "preference", text: "어느 화면이 더 편했나요?", options: [...PREF_OPTIONS] },
-    { id: "uncomfortable_moment", type: "text", text: "더 불편했던 화면에서 답답했던 순간과 이유를 적어 주세요." },
-    { id: "liked_most", type: "text", text: "더 편했던 화면에서 가장 마음에 든 점을 적어 주세요." },
+    {
+      id: "liked_reasons",
+      type: "multiChoice",
+      text: "편했던 화면이 더 편했던 이유는 무엇인가요? (해당하는 것을 모두 선택)",
+      options: EXP1_LIKED_OPTIONS,
+    },
+    {
+      id: "disliked_reasons",
+      type: "multiChoice",
+      text: "다른 화면에서 불편했던 점은 무엇인가요? (해당하는 것을 모두 선택)",
+      options: EXP1_DISLIKED_OPTIONS,
+    },
+    {
+      id: "toggle_screen_burden",
+      type: "likert7",
+      text: "극장을 눌러 열고 닫아야 하는 화면(A)은 원하는 회차를 찾기 번거로웠다.",
+      lowLabel: AGREE_LOW,
+      highLabel: AGREE_HIGH,
+    },
     {
       id: "five_theaters_too_long",
       type: "likertWithReason",
-      text: "선호극장이 5개일 때 화면이 길어서 원하는 회차를 찾기 어려웠다. (전체 극장이 펼쳐져 있던 화면 기준)",
+      text: "선호극장이 5개일 때 화면이 길어서 원하는 회차를 찾기 어려웠다. (B안 기준)",
       lowLabel: AGREE_LOW,
       highLabel: AGREE_HIGH,
       reasonPrompt: "그렇게 느낀 이유가 있다면 적어 주세요.",
@@ -143,33 +178,31 @@ export const EXP2_SURVEY: ExperimentSurveySchema = {
     { id: "mental_effort", type: "likert7", text: "과제를 하면서 정신적 노력이 얼마나 필요했나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "인지 부담" },
     { id: "frustration", type: "likert7", text: "과제를 하면서 답답함이나 피로감을 느꼈나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "좌절감" },
     { id: "unnecessary_steps", type: "likert7", text: "좌석을 확인하는 과정에서 불필요한 단계를 거친다고 느꼈다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "불필요한 단계 체감, 핵심 문항" },
-    {
-      id: "guide_recall",
-      type: "choice",
-      text: "예매안내 팝업에 나온 내용으로 맞는 것은?",
-      options: [
-        "영화 러닝타임과 상관없이 최대 3시간까지 무료 주차할 수 있다",
-        "무료 주차는 최대 1시간까지만 가능하다",
-        "주차 미등록으로 생긴 요금도 극장에서 보상해 준다",
-        "평일에 특히 주차장이 혼잡하니 대중교통을 이용해야 한다",
-        "모르겠음",
-      ],
-      tag: "예매안내 인지",
-    },
   ],
   comparison: [
     { id: "preferred_screen", type: "preference", text: "어느 화면이 더 편했나요?", options: [...PREF_OPTIONS] },
-    { id: "uncomfortable_moment", type: "text", text: "더 불편했던 화면에서 답답했던 순간과 이유를 적어 주세요." },
-    { id: "liked_most", type: "text", text: "더 편했던 화면에서 가장 마음에 든 점을 적어 주세요." },
     {
-      id: "guide_before_payment_appropriate",
-      type: "likertWithReason",
-      text: "예매안내가 결제 직전에 나오는 것이 적절했다. (좌석선택 뒤 예매안내가 떴던 화면 기준)",
-      lowLabel: AGREE_LOW,
-      highLabel: AGREE_HIGH,
-      reasonPrompt: "그렇게 느낀 이유가 있다면 적어 주세요.",
+      id: "liked_reasons",
+      type: "multiChoice",
+      text: "편했던 화면이 더 편했던 이유는 무엇인가요? (해당하는 것을 모두 선택)",
+      options: ["좌석표를 보기까지 누르는 횟수가 적었다", "여러 회차를 빠르게 넘겨 볼 수 있었다", "필요한 안내를 필요한 때에 볼 수 있었다", "기타"],
+      showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
     },
-    { id: "other_feedback", type: "text", text: "그 밖에 불편했던 점이나 개선했으면 하는 점이 있나요?" },
+    {
+      id: "disliked_reasons",
+      type: "multiChoice",
+      text: "다른 화면에서 불편했던 점은 무엇인가요? (해당하는 것을 모두 선택)",
+      options: ["좌석표를 보기까지 누르는 횟수가 많았다", "같은 팝업이 반복되어 흐름이 끊겼다", "안내가 필요하지 않은 때에 떠서 방해되었다", "기타"],
+      showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
+    },
+    { id: "guide_before_seat_appropriate", type: "likert7", text: "예매안내가 좌석표 확인 전에 나오는 것(A)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
+    { id: "guide_before_payment_appropriate", type: "likert7", text: "예매안내가 결제 직전에 나오는 것(B)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
+    {
+      id: "most_improvement_needed",
+      type: "choice",
+      text: "가장 개선이 필요하다고 느낀 부분은 무엇인가요?",
+      options: ["예매안내가 뜨는 시점", "좌석표를 보기까지 거치는 단계 수", "예매안내 내용의 분량", "좌석 선택 화면", "기타"],
+    },
   ],
 };
 
@@ -177,11 +210,8 @@ export const EXP2_SURVEY: ExperimentSurveySchema = {
 // 7.5 실험 3. 좌석 위치 4x4 격자 — 과제(T1/T2)별 2문항 + 화면당 2문항 + 비교
 // ---------------------------------------------------------------------------
 export const EXP3_SURVEY: ExperimentSurveySchema = {
-  perScreenPerTask: [
-    { id: "ease", type: "likert7", text: "이 과제는 얼마나 쉬웠나요?", lowLabel: EASE_LOW, highLabel: EASE_HIGH, tag: "난이도 체감" },
-    { id: "location_confidence", type: "likert7", text: "고른 좌석이 관 안에서 어디쯤인지 확신했다.", lowLabel: "전혀 아니다", highLabel: "매우 그렇다", tag: "위치 파악 확신" },
-  ],
   perScreen: [
+    { id: "location_confidence", type: "likert7", text: "고른 좌석이 관 안에서 어디쯤인지 확신했다.", lowLabel: "전혀 아니다", highLabel: "매우 그렇다", tag: "위치 파악 확신" },
     { id: "overall_location_clarity", type: "likert7", text: "지금 화면에 보이는 좌석이 관 전체에서 어디인지 알기 쉬웠다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "위치 파악 용이성" },
     { id: "minimap_helpfulness", type: "likert7", text: "왼쪽 위 전체 뷰가 자리를 찾는 데 도움이 됐다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "전체 뷰의 유용성" },
   ],
@@ -195,31 +225,61 @@ export const EXP3_SURVEY: ExperimentSurveySchema = {
 // 7.6 실험 4. 간편결제
 // ---------------------------------------------------------------------------
 export const EXP4_SURVEY: ExperimentSurveySchema = {
+  // 팀 설계서(H0: A/B 간 성능·만족도 차이 없음) 반영. exp4는 화면당 과제가
+  // 하나뿐이라 "매 과제 직후"와 "블록 후 설문"을 구분하지 않고 화면당 한
+  // 번에 묻는다.
   perScreen: [
-    // 과제 내용
-    { id: "task_ease", type: "likert7", text: "과제는 쉬웠다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
     { id: "found_method_quickly", type: "likert7", text: "원하는 결제 수단을 바로 찾을 수 있었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
     { id: "button_where_expected", type: "yesno", text: "예상한 곳에 버튼이 있었다." },
-    { id: "confusing_part", type: "text", text: "과제 중 헷갈린 부분이 있었다면 적어 주세요." },
+    {
+      id: "confusing_part",
+      type: "multiChoice",
+      text: "과제 중 헷갈린 부분이 있었다면 적어 주세요.",
+      options: [
+        "간편 결제를 눌러야 결제 수단이 나온다는 것을 몰랐다.",
+        "결제 수단 선택 창이 눈에 잘 띄지 않았다",
+        "결제 수단을 제대로 선택했는지 확신이 들지 않았다",
+        "기타",
+      ],
+    },
     // Findable
-    { id: "findable_easy", type: "likert7", text: "원하는 간편결제 수단을 쉽게 찾을 수 있었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Findable" },
-    { id: "findable_expected_location", type: "likert7", text: "간편결제 수단의 위치가 예상한 곳에 있었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Findable" },
+    { id: "findable_expected_location", type: "likert7", text: "원하는 간편결제 수단을 쉽게 찾을 수 있었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Findable" },
     { id: "findable_searched_around", type: "likert7", text: "결제 수단을 찾기 위해 화면을 여기저기 살펴봤다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Findable" },
     // Usable
-    { id: "usable_simple", type: "likert7", text: "간편결제 수단을 선택하는 과정이 간단했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Usable" },
-    { id: "usable_interaction_appropriate", type: "likert7", text: "선택하는 데 필요한 조작(탭, 손가락 이동)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Usable" },
+    { id: "usable_interaction_appropriate", type: "likert7", text: "선택하는 데 필요한 조작(탭/손가락 이동)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Usable" },
     { id: "usable_no_discomfort", type: "likert7", text: "결제 수단을 선택하는 데 불편함을 느끼지 않았다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Usable" },
     // Desirable
     { id: "desirable_reuse", type: "likert7", text: "이 결제 화면을 다시 사용하고 싶다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Desirable" },
     { id: "desirable_fast", type: "likert7", text: "결제 과정이 빠르게 느껴졌다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Desirable" },
-    { id: "desirable_overall_satisfaction", type: "likert7", text: "전반적으로 이 결제 화면에 만족한다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "Desirable" },
-    { id: "most_comfortable_point", type: "text", text: "이 화면에서 가장 편했던 점은 무엇입니까?" },
-    { id: "most_uncomfortable_point", type: "text", text: "이 화면에서 가장 불편했던 점은 무엇입니까?" },
+    {
+      id: "most_comfortable_point",
+      type: "multiChoice",
+      text: "이 화면에서 가장 편했던 점은 무엇입니까?",
+      options: ["편했던 점이 없었다", "많은 탭을 요구하지 않았다", "화면 구성이 깔끔했다", "선택한 수단을 명확히 알 수 있었다", "기타"],
+      tag: "Desirable",
+    },
+    {
+      id: "most_uncomfortable_point",
+      type: "multiChoice",
+      text: "이 화면에서 가장 불편했던 점은 무엇입니까?",
+      options: [
+        "불편했던 점이 없었다",
+        "결제 수단이 예상하지 못한 위치에 나타났다",
+        "결제를 위해 탭이 많이 필요했다",
+        "간편 결제 버튼을 찾기 힘들었다.",
+        "간편 결제 방식을 찾기 힘들었다.",
+      ],
+      tag: "Desirable",
+    },
   ],
   comparison: [
-    { id: "preferred_screen", type: "preference", text: "두 화면 중 어느 쪽을 실제로 사용하고 싶습니까?", options: ["화면 1", "화면 2"] },
-    { id: "preference_strength", type: "likert7", text: "그 선호는 얼마나 강합니까?", lowLabel: "매우 약하다", highLabel: "매우 강하다" },
-    { id: "preference_reason", type: "text", text: "그렇게 선택한 이유는 무엇입니까?" },
+    { id: "preferred_screen", type: "preference", text: "두 화면 중 어느 쪽을 실제로 사용하고 싶습니까?", options: [...PREF_OPTIONS] },
+    {
+      id: "preference_reason",
+      type: "choice",
+      text: "그렇게 선택한 이유는 무엇입니까?",
+      options: ["원하는 결제 수단을 더 빨리 찾을 수 있어서", "결제 수단이 더 예상하기 쉬운 곳에 위치해 있어서", "손가락을 덜 움직여도 돼서"],
+    },
     {
       id: "usual_payment_method",
       type: "choice",
@@ -229,7 +289,7 @@ export const EXP4_SURVEY: ExperimentSurveySchema = {
     {
       id: "all_options_visible_complex",
       type: "likert7",
-      text: "결제 수단이 한 화면에 모두 보이는 것이 복잡하게 느껴졌습니까? (3개 타일이 바로 보이던 화면 기준)",
+      text: "B안처럼 결제 수단이 한 화면에 모두 보이는 것이 복잡하게 느껴졌습니까?",
       lowLabel: AGREE_LOW,
       highLabel: AGREE_HIGH,
     },
@@ -245,7 +305,7 @@ export const FINAL_SURVEY_QUESTIONS: SurveyQuestion[] = [
   {
     id: "interview_willingness",
     type: "yesno",
-    text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요? (참여 의향이 있으시면, 필요한 경우 앞서 입력해 주신 연락처로 연락드리겠습니다.)",
+    text: "결과 보완을 위한 추가 인터뷰에 참여하실 의향이 있으신가요? 참여해주시는 3분께 BHC 쿠폰을 드립니다. (비대면/대면 모두 가능하며 일정은 조정할 수 있습니다. 인터뷰 대상자로 선정되면 앞서 입력해 주신 연락처로 연락드리겠습니다.)",
   },
 ];
 

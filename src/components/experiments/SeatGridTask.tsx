@@ -6,7 +6,7 @@ import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
 import TaskPromptButton, { TASK_PROMPT_SUBTITLE } from "@/components/experiments/TaskPromptButton";
 import SeatSelectScreen from "@/components/screens/SeatSelectScreen";
-import { SMALL_HALL_SEATS, BIG_HALL_SEATS, SMALL_HALL_DISABLED, BIG_HALL_DISABLED } from "@/lib/seatLayout";
+import { SMALL_HALL_SEATS, BIG_HALL_SEATS, SMALL_HALL_DISABLED, BIG_HALL_DISABLED, SMALL_HALL_ROWS, BIG_HALL_ROWS } from "@/lib/seatLayout";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
 import { viewportTag } from "@/lib/sessionAssignment";
 
@@ -14,32 +14,38 @@ type Variant = "A" | "B";
 type TaskId = "T1" | "T2";
 type Dataset = "X" | "Y";
 
-// Task T1 (design doc 3.2 / the seat-grid AI guide §1): find the one pair
-// of adjacent empty seats on the hall's center vertical lines (columns 9
-// & 10) — every other seat on those two lines is pre-booked except row F.
-// Row M has no column 10 in the real layout (M10–M14 is a structural gap),
-// so M9 simply has no partner — it's marked occupied like the rest of the
-// line rather than needing special-case handling.
-const TASK_T1 = {
-  hall: "small" as const,
-  people: 2,
-  prompt: (
-    <>
-      가운데 구역의 세로줄 중, <strong className="text-[#6519dc]">유일하게 나란히 비어 있는 두 자리</strong>를 찾아 선택하세요.
-    </>
-  ),
-  occupied: new Set(SMALL_HALL_SEATS.filter((s) => (s.col === 9 || s.col === 10) && s.row !== "F").map((s) => s.id)),
-  answer: new Set(["F9", "F10"]),
-  redDotSeat: undefined as string | undefined,
-};
+// 파일럿 피드백: T1도 T2와 같은 "미니맵에만 빨간 표시" 방식으로 통일한다
+// (전에는 T1만 "가운데 세로줄에서 유일하게 빈 자리 찾기"로 달랐다).
+// 소형관(T1)은 2사분면(좌상단: A~F행, 1~8열)에서, 대형관(T2)은 4사분면
+// (우하단: I~O행, 12~23열)에서 각각 정답을 찾는다.
+// 좌석선택 화면의 isBlocked()는 "짝 잃은 좌석 방지"를 위해 홀수 열
+// 좌석 옆에 빈 좌석이 있으면 선택을 막는다(1인 과제에도 동일 적용) —
+// 그 공용 로직을 건드리지 않고, 정답 좌석을 항상 짝수 열로만 둬서
+// 이 차단에 걸리지 않게 한다.
+const TASK_T1_ANSWER: Record<Dataset, string> = { X: "C2", Y: "C6" };
 
-// Task T2 (design doc 3.2): a red dot is shown on the minimap only, for as
-// long as it's visible while scrolling — the seat it marks is the answer.
-// 설계서: "A_big와 B_big의 정답 좌석은 다른 위치로 두되, 뷰포트 시작점에서
-// 거리와 소속 블록(행/열 밴드)은 비슷하게 맞춘다" — X and Y use mirrored
-// columns in the same row band so the two sets are equally hard without
-// sharing an answer seat.
-const TASK_T2_ANSWER: Record<Dataset, string> = { X: "H15", Y: "H6" };
+function taskT1(dataset: Dataset) {
+  const answerSeat = TASK_T1_ANSWER[dataset];
+  const occupied = new Set(
+    SMALL_HALL_SEATS.filter(
+      (s) => (s.row.charCodeAt(0) * 7 + s.col) % 5 === 0 && s.id !== answerSeat && !SMALL_HALL_DISABLED.has(s.id),
+    ).map((s) => s.id),
+  );
+  return {
+    hall: "small" as const,
+    people: 1,
+    prompt: (
+      <>
+        왼쪽 위 전체 뷰에 <strong className="text-[#ff3b30]">빨간색으로 표시된 좌석</strong>을 찾아 선택하세요.
+      </>
+    ),
+    occupied,
+    answer: new Set([answerSeat]),
+    redDotSeat: answerSeat,
+  };
+}
+
+const TASK_T2_ANSWER: Record<Dataset, string> = { X: "K20", Y: "L16" };
 
 function taskT2(dataset: Dataset) {
   const answerSeat = TASK_T2_ANSWER[dataset];
@@ -64,6 +70,19 @@ function taskT2(dataset: Dataset) {
   };
 }
 
+// 설계서 3.4 "정답과의 거리: 오답 좌석과 정답 좌석 사이의 칸 수" — 행은
+// ROWS 배열의 인덱스 차, 열은 좌석번호 차를 더한 맨해튼 거리로 센다.
+function seatDistance(a: string, b: string, rows: string[]): number {
+  const parse = (id: string) => {
+    const row = id.match(/^[A-Z]+/)?.[0] ?? "";
+    const col = Number(id.slice(row.length));
+    return { rowIndex: rows.indexOf(row), col };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  return Math.abs(pa.rowIndex - pb.rowIndex) + Math.abs(pa.col - pb.col);
+}
+
 type Step = "intro" | "active" | "done";
 
 /**
@@ -71,9 +90,9 @@ type Step = "intro" | "active" | "done";
  * 메인 플로우의 SeatSelectScreen을 그대로 재사용한다(실제 좌석 지오메트리,
  * 출입구 아이콘, 미니맵, 인원변경 시트 등 지금까지의 모든 비주얼 수정이
  * 자동으로 함께 반영됨) — zoneGrid prop 하나만 다르게 넘겨서 A(움직이는
- * 보라 뷰포트 박스)/B(고정 4x4 구역 색)를 가른다. Task는 T1(소형관, 성인
- * 2명, 가운데 세로줄에서 유일하게 열린 자리 찾기) 또는 T2(대형관, 성인
- * 1명, 미니맵이 빨갛게 표시하는 좌석 찾기).
+ * 보라 뷰포트 박스)/B(고정 4x4 구역 색)를 가른다. Task는 T1(소형관, 2사분면
+ * 좌상단에서 미니맵이 빨갛게 표시하는 좌석 찾기) 또는 T2(대형관, 4사분면
+ * 우하단에서 미니맵이 빨갛게 표시하는 좌석 찾기) — 둘 다 성인 1명.
  */
 export default function SeatGridTask({
   variant,
@@ -94,7 +113,7 @@ export default function SeatGridTask({
   versionOrder?: 1 | 2;
   onExit?: () => void;
 }) {
-  const taskConfig = useMemo(() => (task === "T1" ? TASK_T1 : taskT2(dataset)), [task, dataset]);
+  const taskConfig = useMemo(() => (task === "T1" ? taskT1(dataset) : taskT2(dataset)), [task, dataset]);
   const bookedSeatOverride = useMemo(
     () => new Set([...taskConfig.occupied, ...(task === "T1" ? SMALL_HALL_DISABLED : BIG_HALL_DISABLED)]),
     [taskConfig, task],
@@ -161,7 +180,10 @@ export default function SeatGridTask({
       setStep("done");
       return;
     }
-    logEvent(ctx, "submit_wrong", elapsed(), { seats: seatIds });
+    const rows = taskConfig.hall === "small" ? SMALL_HALL_ROWS : BIG_HALL_ROWS;
+    const answerSeat = task === "T1" ? TASK_T1_ANSWER[dataset] : TASK_T2_ANSWER[dataset];
+    const distance = seatIds[0] ? seatDistance(seatIds[0], answerSeat, rows) : null;
+    logEvent(ctx, "submit_wrong", elapsed(), { seats: seatIds, distance_from_answer: distance });
     window.alert("좌석이 틀렸습니다. 다시 선택해 주세요.");
   };
 

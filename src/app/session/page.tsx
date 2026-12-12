@@ -28,14 +28,24 @@ import { INTAKE_QUESTIONS, FINAL_SURVEY_QUESTIONS, surveyFor, shuffle, type Answ
 
 type TaskId = "T1" | "T2" | "T3";
 
-const EXPERIMENTS: { key: ExperimentKey; title: string; tasks: TaskId[]; hasDataset: boolean }[] = [
+const EXPERIMENTS: { key: ExperimentKey; title: string; tasks: TaskId[]; hasDataset: boolean; roundLabels?: string[] }[] = [
   { key: "exp1", title: "실험 1 · 선호극장", tasks: ["T1"], hasDataset: true },
   { key: "exp2", title: "실험 2 · 예매안내", tasks: ["T1"], hasDataset: true },
-  { key: "exp3", title: "실험 3 · 좌석선택", tasks: ["T1", "T2"], hasDataset: true },
+  { key: "exp3", title: "실험 3 · 좌석선택", tasks: ["T1", "T2"], hasDataset: true, roundLabels: ["소형관", "대형관"] },
   { key: "exp4", title: "실험 4 · 간편결제", tasks: ["T1"], hasDataset: false },
 ];
 
-type Phase = "start" | "intake" | "intro" | "task" | "transition" | "survey" | "sessionEnd" | "finalSurvey" | "complete";
+type Phase =
+  | "start"
+  | "intake"
+  | "intro"
+  | "task"
+  | "transition"
+  | "screenSurvey"
+  | "comparisonSurvey"
+  | "sessionEnd"
+  | "finalSurvey"
+  | "complete";
 
 function meta(expKey?: string) {
   return { experiment: expKey ?? "session", version: "-" };
@@ -74,7 +84,7 @@ export default function SessionPage() {
   const [phase, setPhase] = useState<Phase>("start");
   const [expIndex, setExpIndex] = useState(0);
   const [versionIndex, setVersionIndex] = useState<0 | 1>(0);
-  const [taskIndex, setTaskIndex] = useState(0);
+  const [roundIndex, setRoundIndex] = useState(0);
   const [device, setDevice] = useState<"iOS" | "Android" | "기타" | "">("");
 
   const exp = EXPERIMENTS[expIndex];
@@ -85,19 +95,13 @@ export default function SessionPage() {
   const variant = versions[versionIndex];
   const versionOrder = (versionIndex + 1) as 1 | 2;
   const dataset = exp.hasDataset ? datasetForAttempt(versionOrder) : undefined;
-  const task = exp.tasks[taskIndex];
+  const task = exp.tasks[roundIndex];
+  const roundLabel = exp.roundLabels?.[roundIndex];
 
-  // 7.1 "문항 순서는 무작위 순서로 표시한다(세션마다 저장)" — 참가자+실험별로
-  // 한 번만 섞고, 화면 1/화면 2 양쪽에 같은 순서를 쓴다. (훅 호출 순서를
-  // 지키기 위해 identity가 없는 첫 렌더에서도 항상 실행한다.)
   const surveySchema = surveyFor(exp.key);
   const shuffledPerScreen = useMemo(
-    () => shuffle(surveySchema.perScreen, identity ? identity.participantNo * 97 + expIndex : expIndex),
-    [surveySchema, identity, expIndex],
-  );
-  const shuffledPerScreenPerTask = useMemo(
-    () => (surveySchema.perScreenPerTask ? shuffle(surveySchema.perScreenPerTask, identity ? identity.participantNo * 53 + expIndex : expIndex) : undefined),
-    [surveySchema, identity, expIndex],
+    () => shuffle(surveySchema.perScreen, identity ? identity.participantNo * 97 + expIndex * 7 + roundIndex : expIndex),
+    [surveySchema, identity, expIndex, roundIndex],
   );
 
   useEffect(() => {
@@ -138,7 +142,7 @@ export default function SessionPage() {
   const beginExperiment = (index: number) => {
     setExpIndex(index);
     setVersionIndex(0);
-    setTaskIndex(0);
+    setRoundIndex(0);
     setPhase("intro");
     logEvent({ ...meta(EXPERIMENTS[index].key), participantNo: identity.participantNo, group: identity.group }, "experiment_intro", 0);
   };
@@ -149,16 +153,7 @@ export default function SessionPage() {
   };
 
   const onTaskExit = () => {
-    if (taskIndex + 1 < exp.tasks.length) {
-      setTaskIndex((i) => i + 1);
-      return;
-    }
-    setTaskIndex(0);
-    if (versionIndex === 0) {
-      setPhase("transition");
-    } else {
-      setPhase("survey");
-    }
+    setPhase("screenSurvey");
   };
 
   const continueToSecondVersion = () => {
@@ -167,8 +162,23 @@ export default function SessionPage() {
     logEvent({ ...ctx, version: versions[1], versionOrder: 2, dataset: exp.hasDataset ? datasetForAttempt(2) : undefined }, "version_start", 0);
   };
 
-  const finishExperimentSurvey = (answers: Record<string, Answer | { score?: number; reason?: string }>) => {
-    logEvent(ctx, "experiment_survey_done", 0, { screen1_version: versions[0], screen2_version: versions[1], answers });
+  const finishScreenSurvey = (answers: Record<string, Answer | { score?: number; reason?: string }>) => {
+    logEvent(ctx, "screen_survey_done", 0, { version: variant, versionOrder, round: roundIndex, answers });
+    if (versionIndex === 0) {
+      setPhase("transition");
+    } else {
+      setPhase("comparisonSurvey");
+    }
+  };
+
+  const finishComparisonSurvey = (answers: Record<string, Answer | { score?: number; reason?: string }>) => {
+    logEvent(ctx, "comparison_survey_done", 0, { screen1_version: versions[0], screen2_version: versions[1], round: roundIndex, answers });
+    if (roundIndex + 1 < exp.tasks.length) {
+      setRoundIndex((i) => i + 1);
+      setVersionIndex(0);
+      setPhase("intro");
+      return;
+    }
     if (expIndex + 1 < EXPERIMENTS.length) {
       beginExperiment(expIndex + 1);
     } else {
@@ -186,9 +196,9 @@ export default function SessionPage() {
             <br />
             Foundations of Human-Computer Interaction 수업의
             <br />
-            파이널 프로젝트로, 메가박스 모바일 앱의
+            파이널 프로젝트로, <strong className="text-[#444]">메가박스 모바일 앱의
             <br />
-            사용성 개선을 위한 실험을 진행하고 있습니다.
+            사용성 개선을 위한 실험</strong>을 진행하고 있습니다.
           </p>
           <p className="text-[13.506px] leading-[21px] text-[#444]">
             이 실험은 메가박스 모바일 앱의 예매 화면을 재현한
@@ -276,7 +286,7 @@ export default function SessionPage() {
     return (
       <PhoneFrame>
         <CenterCard
-          title={exp.title}
+          title={roundLabel ? `${exp.title} · ${roundLabel}` : exp.title}
           body={
             <>
               같은 과제를 <strong>화면 1, 화면 2</strong>에서
@@ -310,36 +320,39 @@ export default function SessionPage() {
     );
   }
 
-  if (phase === "survey") {
-    const sections = [
-      ...(shuffledPerScreenPerTask
-        ? [
-            { label: "화면 1 · T1 평가", questions: shuffledPerScreenPerTask },
-            { label: "화면 1 · T2 평가", questions: shuffledPerScreenPerTask },
-          ]
-        : []),
-      { label: "화면 1 평가", questions: shuffledPerScreen },
-      ...(shuffledPerScreenPerTask
-        ? [
-            { label: "화면 2 · T1 평가", questions: shuffledPerScreenPerTask },
-            { label: "화면 2 · T2 평가", questions: shuffledPerScreenPerTask },
-          ]
-        : []),
-      { label: "화면 2 평가", questions: shuffledPerScreen },
-      { label: "비교 문항", questions: surveySchema.comparison },
-    ];
+  if (phase === "screenSurvey") {
+    const screenNo = versionIndex === 0 ? 1 : 2;
     return (
       <PhoneFrame>
         <SurveyScreen
-          title={`${exp.title} 설문`}
+          title={roundLabel ? `${exp.title} · ${roundLabel} · 화면 ${screenNo} 설문` : `${exp.title} · 화면 ${screenNo} 설문`}
+          intro={<>방금 겪은 화면 {screenNo}에 대해 여쭤볼게요.</>}
+          sections={[{ label: `화면 ${screenNo} 평가`, questions: shuffledPerScreen }]}
+          submitLabel={versionIndex === 0 ? "화면 2로" : "다음"}
+          onSubmit={finishScreenSurvey}
+        />
+      </PhoneFrame>
+    );
+  }
+  if (phase === "comparisonSurvey") {
+    return (
+      <PhoneFrame>
+        <SurveyScreen
+          title={roundLabel ? `${exp.title} · ${roundLabel} · 비교 문항` : `${exp.title} · 비교 문항`}
           intro={
             <>
               방금 두 화면에서 겪은 과제에 대해 여쭤볼게요. A, B 이름 대신 <strong>화면 1, 화면 2</strong>로 안내합니다.
             </>
           }
-          sections={sections}
-          submitLabel={expIndex + 1 < EXPERIMENTS.length ? "다음 실험으로" : "마무리 설문으로"}
-          onSubmit={finishExperimentSurvey}
+          sections={[{ label: "비교 문항", questions: surveySchema.comparison }]}
+          submitLabel={
+            roundIndex + 1 < exp.tasks.length
+              ? "다음 라운드로"
+              : expIndex + 1 < EXPERIMENTS.length
+                ? "다음 실험으로"
+                : "마무리 설문으로"
+          }
+          onSubmit={finishComparisonSurvey}
         />
       </PhoneFrame>
     );

@@ -25,29 +25,36 @@
 import { SMALL_HALL_SEATS, SMALL_HALL_DISABLED } from "@/lib/seatLayout";
 
 export type Dataset = "X" | "Y";
+export type Variant = "A" | "B";
 
 export const CENTER_ROWS = ["F", "G", "H"];
-export const CENTER_COLS = [15, 16];
+// 파일럿 피드백: 참가자가 첫 화면에서 외운 자리를 두 번째 화면에서도 그대로
+// 재사용하지 못하도록(화면 간 위치 기억 혼입 방지), 변형 A는 왼쪽 벽, 변형
+// B는 오른쪽 벽을 타깃 구역으로 둔다 — F~H행은 양쪽 모두 1~16열이 통로 없이
+// 이어져 있어 좌우가 구조적으로 대칭이다.
+export const TARGET_COLS: Record<Variant, number[]> = { A: [1, 2], B: [15, 16] };
+// 타깃 열 바로 옆까지 넓게 강제 예약해서(파일럿 피드백: "정답으로
+// 오인될만한 것들 지우고"), 미니맵에서 타깃 구역과 혼동될 만한 다른 빈
+// 공간이 벽 쪽에 남지 않게 한다.
+const EXCLUSION_COLS: Record<Variant, number[]> = { A: [1, 2, 3, 4], B: [13, 14, 15, 16] };
+export const ANSWER_SEATS_BY_VARIANT: Record<Variant, [string, string]> = {
+  A: ["G1", "G2"],
+  B: ["G15", "G16"],
+};
 
 export const TOTAL_SEATS = SMALL_HALL_SEATS.length; // 210, 실제 소형관과 공통
 
-function isCenter(row: string, col: number) {
-  return CENTER_ROWS.includes(row) && CENTER_COLS.includes(col);
+function isInCols(row: string, col: number, cols: number[]) {
+  return CENTER_ROWS.includes(row) && cols.includes(col);
 }
-
-const CENTER_SEAT_IDS = SMALL_HALL_SEATS.filter((s) => isCenter(s.row, s.col)).map((s) => s.id);
-const OUTSIDE_BOOKABLE_IDS = SMALL_HALL_SEATS.filter((s) => !isCenter(s.row, s.col) && !SMALL_HALL_DISABLED.has(s.id)).map(
-  (s) => s.id,
-);
 
 // 171석 기준 설계서 제안값을, 같은 점유율로 210석 기준으로 다시 환산한 값
 // (예: 116/171 ≈ 142/210).
 const REMAINING_X = [142, 120, 52, 79, 9];
 const REMAINING_Y = [133, 112, 58, 72, 11];
 const TIMES_X = ["09:00", "12:00", "15:00", "18:00", "21:00"];
-const TIMES_Y = ["10:00", "13:00", "16:00", "19:00", "22:00"];
+const TIMES_Y = ["11:00", "14:00", "17:00", "20:00", "23:00"];
 export const ANSWER_ROUND_INDEX = 3; // 4번째 회차 (0-indexed)
-const ANSWER_SEATS_IN_CENTER = ["G15", "G16"]; // round 4 전용, 나란히 비는 두 자리(오른쪽 벽쪽 세로 중간 행)
 
 export type Round = { index: number; time: string; endTime: string; remaining: number; total: number };
 
@@ -66,28 +73,35 @@ export function roundsFor(dataset: Dataset): Round[] {
 }
 
 /** Booked-seat ids for one round, hitting its `remaining` total exactly. 장애인석(A5/A6)은 항상 예약됨으로 포함한다. */
-export function bookedSeatsFor(dataset: Dataset, roundIndex: number): Set<string> {
+export function bookedSeatsFor(dataset: Dataset, roundIndex: number, variant: Variant = "B"): Set<string> {
   const rounds = roundsFor(dataset);
   const round = rounds[roundIndex];
   const isAnswerRound = roundIndex === ANSWER_ROUND_INDEX;
+  const answerSeats = ANSWER_SEATS_BY_VARIANT[variant];
 
-  const centerFree = isAnswerRound ? new Set(ANSWER_SEATS_IN_CENTER) : new Set<string>();
+  const exclusionCols = EXCLUSION_COLS[variant];
+  const exclusionSeatIds = SMALL_HALL_SEATS.filter((s) => isInCols(s.row, s.col, exclusionCols)).map((s) => s.id);
+  const freeInExclusion = isAnswerRound ? new Set(answerSeats) : new Set<string>();
+
+  const outsideBookableIds = SMALL_HALL_SEATS.filter((s) => !exclusionSeatIds.includes(s.id) && !SMALL_HALL_DISABLED.has(s.id)).map(
+    (s) => s.id,
+  );
+
   const booked = new Set<string>(SMALL_HALL_DISABLED);
-
-  CENTER_SEAT_IDS.forEach((id) => {
-    if (!centerFree.has(id)) booked.add(id);
+  exclusionSeatIds.forEach((id) => {
+    if (!freeInExclusion.has(id)) booked.add(id);
   });
 
-  const centerRemaining = centerFree.size;
-  const outsideRemainingNeeded = round.remaining - centerRemaining;
-  const outsideBookedCount = Math.max(0, OUTSIDE_BOOKABLE_IDS.length - outsideRemainingNeeded);
-  for (let i = 0; i < outsideBookedCount; i++) booked.add(OUTSIDE_BOOKABLE_IDS[i]);
+  const exclusionRemaining = freeInExclusion.size;
+  const outsideRemainingNeeded = round.remaining - exclusionRemaining;
+  const outsideBookedCount = Math.max(0, outsideBookableIds.length - outsideRemainingNeeded);
+  for (let i = 0; i < outsideBookedCount; i++) booked.add(outsideBookableIds[i]);
 
   return booked;
 }
 
-export function isWithinCenter(seatId: string): boolean {
+export function isWithinTarget(seatId: string, variant: Variant = "B"): boolean {
   const row = seatId.match(/^[A-Z]+/)?.[0] ?? "";
   const col = Number(seatId.slice(row.length));
-  return isCenter(row, col);
+  return isInCols(row, col, TARGET_COLS[variant]);
 }

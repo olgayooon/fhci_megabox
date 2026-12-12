@@ -215,31 +215,37 @@ function TheaterSection({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between px-[18.15px] pt-[19px]">
-        {onToggle ? (
-          <button type="button" onClick={onToggle} className="flex items-center gap-[5.4px]">
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex w-full items-center justify-between px-[18.15px] pt-[19px]"
+        >
+          <span className="flex items-center gap-[5.4px]">
             <img alt="" className="block size-[16.883px]" src={asset("star")} />
-            <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
+            <span className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</span>
             <img
               alt=""
               className="block h-[5.06px] w-[10.13px]"
               style={{ transform: expanded ? undefined : "rotate(180deg)" }}
               src={asset("chevron")}
             />
-          </button>
-        ) : (
+          </span>
+          <span className="flex h-[29.545px] w-[59.935px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#bebec3] bg-white">
+            <span className="whitespace-nowrap text-[12.24px] text-[#666]">극장안내</span>
+          </span>
+        </button>
+      ) : (
+        <div className="flex items-center justify-between px-[18.15px] pt-[19px]">
           <div className="flex items-center gap-[5.4px]">
             <img alt="" className="block size-[16.883px]" src={asset("star")} />
             <p className="whitespace-nowrap text-[16.883px] font-bold text-[#1a1a1a]">{theater.name}</p>
           </div>
-        )}
-        <button
-          type="button"
-          className="flex h-[29.545px] w-[59.935px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#bebec3] bg-white"
-        >
-          <span className="whitespace-nowrap text-[12.24px] text-[#666]">극장안내</span>
-        </button>
-      </div>
+          <div className="flex h-[29.545px] w-[59.935px] items-center justify-center rounded-[3.377px] border-[0.844px] border-solid border-[#bebec3] bg-white">
+            <span className="whitespace-nowrap text-[12.24px] text-[#666]">극장안내</span>
+          </div>
+        </div>
+      )}
       {expanded
         ? theater.auditoriums?.map((auditorium) => (
             <AuditoriumRow
@@ -271,6 +277,7 @@ export default function MovieSelectScreen({
   onDateChange,
   closeButton,
   onSpecialBlocked,
+  onToggleTheater,
 }: {
   dataset?: Dataset;
   /** 실험1(설계서 1장): A는 첫 극장만 펼침+토글, B는 5곳 전부 펼침+토글 없음. */
@@ -286,6 +293,8 @@ export default function MovieSelectScreen({
   closeButton?: ReactNode;
   /** 주어지면 "특별관" 세그먼트를 눌러도 전환하지 않고 이 콜백만 호출한다(실험1·2: 올바른 진입경로가 아님을 안내). 메인 플로우는 생략해서 그대로 전환된다. */
   onSpecialBlocked?: () => void;
+  /** 실험1(설계서 1.6 "토글 조작 수", A에서만 집계): 극장 펼침/접힘 토글을 누를 때마다 호출된다. */
+  onToggleTheater?: (theaterName: string, nextExpanded: boolean) => void;
 }) {
   const [date, setDate] = useState<"16" | "17">("16");
   const theaters = useMemo(
@@ -433,7 +442,13 @@ export default function MovieSelectScreen({
             theater={theater}
             expanded={variant === "B" ? true : (expanded[theater.name] ?? false)}
             onToggle={
-              variant === "B" ? undefined : () => setExpanded((e) => ({ ...e, [theater.name]: !e[theater.name] }))
+              variant === "B"
+                ? undefined
+                : () => {
+                    const next = !expanded[theater.name];
+                    setExpanded((e) => ({ ...e, [theater.name]: next }));
+                    onToggleTheater?.(theater.name, next);
+                  }
             }
             onSelectShowtime={(t, a, s) => onSelectShowtime?.(t, a, s, date)}
           />

@@ -23,21 +23,10 @@ const ANSWER_THRESHOLD = 25;
 
 const TASK_PROMPT = (
   <>
-    어벤져스: 둠스데이를
-    <br />
-    <strong>12/16(수) 저녁(17~22시)</strong>에
-    <br />
-    보려고 합니다.
+    어벤져스: 둠스데이를 <strong>12/16(수) 혹은 12/17(목) 저녁(17~22시)</strong>에 보려고 합니다.
     <br />
     <br />
-    선호 극장 5곳 중
-    <br />
-    <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를
-    <br />
-    찾아 선택하세요.
-    <br />
-    <br />
-    없으면 <strong>12/17(목)</strong>에서 찾아주세요.
+    선호 극장 5곳 중 <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를 찾아 선택하세요.
   </>
 );
 
@@ -110,6 +99,13 @@ export default function TheaterToggleTask({
     logEvent(ctx, "date_change", elapsed(), { date });
   };
 
+  // 설계서 1.6 "토글 조작 수(toggle_open/toggle_close, A에서만 집계)" —
+  // B는 전부 펼쳐져 있어 토글 자체가 없으므로 변형 A에서만 의미가 있다.
+  const handleToggleTheater = (theaterName: string, nextExpanded: boolean) => {
+    if (step !== "active" || variant !== "A") return;
+    logEvent(ctx, nextExpanded ? "toggle_open" : "toggle_close", elapsed(), { theater: theaterName });
+  };
+
   const handleSelectShowtime = (theater: Theater, _auditorium: Auditorium, slot: Showtime, date: "16" | "17") => {
     if (step !== "active") return;
     const correct = date === "17" && !slot.soldout && isEvening(slot.time) && slot.available >= ANSWER_THRESHOLD;
@@ -172,6 +168,7 @@ export default function TheaterToggleTask({
         onClose={() => blockedClick("close")}
         closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" onOpen={pauseTimer} onClose={resumeTimer} />}
         onSpecialBlocked={() => blockedClick("special_segment")}
+        onToggleTheater={handleToggleTheater}
       />
     </PhoneFrame>
   );

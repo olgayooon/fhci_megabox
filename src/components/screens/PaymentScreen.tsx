@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import StatusBar from "@/components/phone/StatusBar";
 
@@ -292,7 +292,7 @@ function EasyPayConfirmScreen({
  * terms-agreement toggles, rather than separate static screens.
  */
 export default function PaymentScreen({
-  userName = "김*윤",
+  userName = "사*자",
   movieTitle = "어벤져스: 둠스데이",
   showtimeLabel = "2026.12.16 (수) 08:30 ~ 11:10",
   theaterLabel = "수원/컴포트 1관(프리미어시네마EX)·2D(자막)",
@@ -305,6 +305,7 @@ export default function PaymentScreen({
   bypassProviderConfirm = false,
   onBack,
   onConfirm,
+  onEasyPaySheetToggle,
 }: {
   userName?: string;
   movieTitle?: string;
@@ -322,6 +323,8 @@ export default function PaymentScreen({
   bypassProviderConfirm?: boolean;
   onBack?: () => void;
   onConfirm?: () => void;
+  /** 설계서 4.5 "시트 이벤트: A에서 popup_open, popup_close(바텀시트 노출 시간)" — A의 간편결제 선택 바텀시트가 열리고 닫힐 때마다 호출된다. */
+  onEasyPaySheetToggle?: (open: boolean) => void;
 }) {
   const [discountTab, setDiscountTab] = useState<"coupon" | "point">("coupon");
   const [selectedDiscount, setSelectedDiscount] = useState<string | null>(null);
@@ -333,6 +336,16 @@ export default function PaymentScreen({
   // 상태("간편결제 수단을 선택해주세요!")로 시작한다.
   const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider | null>(null);
   const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
+  const prevSheetOpenRef = useRef(false);
+  useEffect(() => {
+    if (showEasyPaySheet !== prevSheetOpenRef.current) {
+      prevSheetOpenRef.current = showEasyPaySheet;
+      onEasyPaySheetToggle?.(showEasyPaySheet);
+    }
+  }, [showEasyPaySheet, onEasyPaySheetToggle]);
+  // B: 바텀시트가 아니라 기존 화면 위에 뜨는 중앙 팝업으로 보여준다
+  // (파일럿 피드백: 페이지 안에 바로 보여주던 방식은 팝업처럼 안 느껴졌음).
+  const [showEasyPayModal, setShowEasyPayModal] = useState(false);
   // 약관 동의 토글 둘 다 체크해야만 결제하기 버튼이 활성화된다 — 아래
   // canPay 참고. 체크 안 된 상태로 시작한다.
   const [agreeRequired, setAgreeRequired] = useState(false);
@@ -386,8 +399,8 @@ export default function PaymentScreen({
 
   return (
     <div className="relative flex min-h-full w-[390px] flex-col bg-white" data-node-id="11:2" data-name="Screen 4 - 결제">
-      {/* Header */}
-      <div className="relative h-[55.987px] w-[390px] shrink-0 bg-white">
+      {/* Header — 스크롤해도 사라지지 않도록 고정한다. */}
+      <div className="sticky top-0 z-20 h-[55.987px] w-[390px] shrink-0 bg-white">
         <StatusBar time="11:29" />
         <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[17.58px] h-[20.26px] w-[19.84px]">
           <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
@@ -404,10 +417,8 @@ export default function PaymentScreen({
         <div className="px-[18.15px] pt-[17px]">
           <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">{userName}님의 예매정보</p>
           <div className="mt-[14px] flex gap-[12px]">
-            <div className="relative h-[114.805px] w-[79.773px] shrink-0 rounded-[3.377px] bg-gradient-to-b from-[#2c5a38] to-[#0b1a10]">
-              <p className="absolute left-1/2 top-[88px] -translate-x-1/2 whitespace-nowrap text-[10.974px] font-bold text-[rgba(255,255,255,0.85)]">
-                어벤져스
-              </p>
+            <div className="relative h-[114.805px] w-[79.773px] shrink-0 overflow-hidden rounded-[3.377px] bg-[#111]">
+              <img alt="" className="absolute inset-0 size-full object-cover" src="/posters/avengers-doomsday.jpg" />
               <div className="absolute left-[2.95px] top-[99.2px] flex h-[10.552px] w-[10.974px] items-center justify-center rounded-[1.266px] bg-[#f2a81d]">
                 <span className="text-[7.175px] font-bold text-white">12</span>
               </div>
@@ -570,6 +581,7 @@ export default function PaymentScreen({
               onClick={() => {
                 setMethod("easy");
                 if (variant === "A") setShowEasyPaySheet(true);
+                if (variant === "B") setShowEasyPayModal(true);
               }}
               className={methodCardClass("easy", method === "easy")}
             >
@@ -601,30 +613,23 @@ export default function PaymentScreen({
             </button>
           ) : null}
 
-          {/* B: 3개 제공사 타일을 간편결제 선택 즉시 바로 표시(바텀시트 없음) — 실험 4가 비교하는 그 하나의 요소. */}
+          {/* B: 간편결제를 고르면 접힌 필드 하나만 남기고(A와 같은 톤), 그
+              자리를 다시 누르면 아래(inline)가 아니라 기존 화면 위에 뜨는
+              중앙 팝업으로 3개 제공사를 보여준다 — 바텀시트(A)와 구분되는
+              실험 4의 핵심 비교 요소. */}
           {method === "easy" && variant === "B" ? (
-            <div className="mt-[12px] grid grid-cols-3 gap-[9.71px]">
-              {EASY_PAY_PROVIDERS.map((p) => {
-                const selected = easyPayProvider === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setEasyPayProvider(p)}
-                    className={`relative flex h-[52.76px] items-center justify-center rounded-[4.221px] border-solid bg-white ${
-                      selected ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
-                    }`}
-                  >
-                    <PayTile provider={p} />
-                    {selected ? (
-                      <span className="absolute right-[4px] top-[4px] flex size-[14px] items-center justify-center rounded-full bg-[#5a1bd6] text-[9px] text-white">
-                        ✓
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowEasyPayModal(true)}
+              className="mt-[12px] flex h-[43.474px] w-full items-center justify-between rounded-[3.377px] border-[0.844px] border-solid border-[#d3d3d8] bg-white px-[11.4px]"
+            >
+              <span
+                className={`whitespace-nowrap text-[13.5px] ${easyPayProvider ? "font-bold text-[#111]" : "text-[#b0b0b5]"}`}
+              >
+                {easyPayProvider ? EASY_PAY_LABELS[easyPayProvider] : "간편결제 수단을 선택해주세요!"}
+              </span>
+              <img alt="" className="h-[5.91px] w-[11.82px]" src={asset("chevron-right")} />
+            </button>
           ) : null}
 
         </div>
@@ -681,18 +686,6 @@ export default function PaymentScreen({
               <span className="text-[#111]">{price.toLocaleString("ko-KR")}원</span>
             </div>
           </div>
-
-          <div className="relative mt-[28px] mb-[24px] h-[79.773px] overflow-hidden rounded-[3.377px] bg-gradient-to-r from-[#c8a6f4] to-[#ddb8f8]">
-            <div className="absolute left-[25.3px] top-[9.5px]">
-              <p className="whitespace-nowrap text-[11.396px] font-medium text-white">청년문화예술패스 X 메가박스</p>
-              <p className="mt-[6px] whitespace-nowrap text-[16.883px] font-bold leading-[21.948px] text-white">
-                콤보 3천원 할인!
-                <br />
-                영화 초대권 당첨 기회까지!
-              </p>
-            </div>
-            <div className="absolute right-[12px] top-[8px] size-[57.403px] rounded-full bg-white/25" />
-          </div>
         </div>
       </div>
 
@@ -745,6 +738,59 @@ export default function PaymentScreen({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* B: 기존 화면 위에 뜨는 중앙 팝업(바텀시트 아님) — 세로로 한 줄에
+          하나씩 쌓인 3개 제공사. */}
+      {showEasyPayModal ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center" data-name="간편결제 선택 팝업">
+          <button
+            type="button"
+            aria-label="닫기"
+            className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60"
+            onClick={() => setShowEasyPayModal(false)}
+          />
+          {/* 박스 좌우 시작점을 페이지의 다른 섹션 타이틀("결제수단" 등)과
+              같은 18.15px 여백에 맞춘다 — 팝업이라고 임의 폭으로 좁히지 않고
+              화면 콘텐츠 폭(최대 390px)을 그대로 따른다. */}
+          <div className="relative z-10 mx-auto w-full max-w-[390px] px-[18.15px]">
+          <div className="rounded-[12px] bg-white px-[18px] pt-[18px] pb-[20px] shadow-[0px_8px_24px_rgba(0,0,0,0.18)]">
+            <div className="flex items-center justify-between">
+              <p className="whitespace-nowrap text-[16.883px] font-bold text-[#111]">간편결제 선택</p>
+              <button type="button" aria-label="닫기" onClick={() => setShowEasyPayModal(false)} className="size-[14.35px]">
+                <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
+                  <path d="M4 4 L16 16 M16 4 L4 16" stroke="#111" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="mt-[16px] flex flex-col items-center gap-[10px]">
+              {EASY_PAY_PROVIDERS.map((p) => {
+                const selected = easyPayProvider === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      setEasyPayProvider(p);
+                      setShowEasyPayModal(false);
+                    }}
+                    className={`relative flex h-[52.76px] w-full items-center justify-center rounded-[4.221px] border-solid bg-white ${
+                      selected ? "border-[1.688px] border-[#5a1bd6]" : "border-[0.844px] border-[#d0d0d4]"
+                    }`}
+                  >
+                    <PayTile provider={p} />
+                    {selected ? (
+                      <span className="absolute right-[10px] top-1/2 flex size-[16px] -translate-y-1/2 items-center justify-center rounded-full bg-[#5a1bd6] text-[10px] text-white">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           </div>
         </div>
       ) : null}

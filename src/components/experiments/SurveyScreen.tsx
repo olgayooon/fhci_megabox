@@ -6,10 +6,12 @@ import type { Answer, SurveyQuestion } from "@/lib/surveyData";
 
 type Section = { label: string; questions: SurveyQuestion[] };
 
-const LIKERT_VALUES = [1, 2, 3, 4, 5, 6, 7];
+// 파일럿 테스트 피드백: 7점 → 5점 척도로 전체 변경.
+const LIKERT_VALUES = [1, 2, 3, 4, 5];
 
 function isAnswered(q: SurveyQuestion, value: unknown): boolean {
   if (q.type === "text") return q.required ? typeof value === "string" && value.trim().length > 0 : true; // required가 아니면 선택 응답
+  if (q.type === "multiChoice") return true; // 복수 선택 문항은 선택 응답
   if (q.type === "likertWithReason") return typeof value === "object" && value !== null && "score" in (value as object);
   return value !== undefined && value !== "";
 }
@@ -81,6 +83,48 @@ function QuestionBlock({
               {opt}
             </button>
           ))}
+        </div>
+      ) : null}
+
+      {question.type === "multiChoice" ? (
+        <div className="mt-[12px] flex flex-col gap-[8px]">
+          {question.options.map((opt) => {
+            const multi = (value ?? {}) as { options?: string[]; otherText?: string };
+            const options = Array.isArray(multi.options) ? multi.options : [];
+            const selected = options.includes(opt);
+            return (
+              <div key={opt} className="flex flex-col gap-[8px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = selected ? options.filter((v) => v !== opt) : [...options, opt];
+                    onChange({ options: next, otherText: multi.otherText });
+                  }}
+                  className={`flex items-center gap-[8px] rounded-[8px] border px-[14px] py-[10px] text-left text-[13px] ${
+                    selected ? "border-[#6519dc] bg-[#f3e9ff] text-[#6519dc] font-medium" : "border-[#dcdce0] text-[#666]"
+                  }`}
+                >
+                  <span
+                    className={`flex size-[16px] shrink-0 items-center justify-center rounded-[3px] border ${
+                      selected ? "border-[#6519dc] bg-[#6519dc] text-white" : "border-[#cfcfd3]"
+                    }`}
+                  >
+                    {selected ? "✓" : ""}
+                  </span>
+                  {opt}
+                </button>
+                {opt === "기타" && selected ? (
+                  <input
+                    type="text"
+                    value={multi.otherText ?? ""}
+                    onChange={(e) => onChange({ options, otherText: e.target.value })}
+                    placeholder="내용을 입력해 주세요"
+                    className="h-[38px] rounded-[8px] border border-[#dcdce0] px-[12px] text-[13px] outline-none focus:border-[#6519dc]"
+                  />
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
@@ -159,8 +203,13 @@ export default function SurveyScreen({
 
   const keyFor = (sectionIndex: number, questionId: string) => `s${sectionIndex}.${questionId}`;
 
-  const isVisible = (section: Section, sectionIndex: number, q: SurveyQuestion) =>
-    !q.showIf || answers[keyFor(sectionIndex, q.showIf.questionId)] === q.showIf.equals;
+  const isVisible = (section: Section, sectionIndex: number, q: SurveyQuestion) => {
+    if (!q.showIf) return true;
+    const dependentValue = answers[keyFor(sectionIndex, q.showIf.questionId)];
+    if (q.showIf.equals !== undefined) return dependentValue === q.showIf.equals;
+    if (q.showIf.notEquals !== undefined) return dependentValue !== q.showIf.notEquals;
+    return true;
+  };
 
   const allRequiredAnswered = sections.every((section, si) =>
     section.questions.every((q) => !isVisible(section, si, q) || isAnswered(q, answers[keyFor(si, q.id)])),

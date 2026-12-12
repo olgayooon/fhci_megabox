@@ -108,7 +108,7 @@ export default function AppHeader({ active, time = "11:33" }: { active: Tab; tim
           </Link>
         ))}
         <span className="whitespace-nowrap text-[16.039px] font-medium text-[#8e8e93]">
-          김*윤님의선호극장
+          사*자님의선호극장
         </span>
       </div>
       <div className="absolute left-0 top-[99.88px] h-[0.844px] w-[390px] bg-[#e6e6e9]" />

@@ -165,24 +165,22 @@ export default function PersonSelectSheet({
         data-node-id="9:368"
         data-name="Bottom Sheet"
       >
-        {/* Scrolls internally when the sheet's content is taller than the
-            available viewport height, so the CTA below always stays reachable. */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="relative px-[18.15px] pt-[19px]">
-            <p className="text-center text-[16.883px] font-bold text-[#111]">{movieTitle}</p>
-            <button
-              type="button"
-              aria-label="닫기"
-              onClick={onClose}
-              className="absolute right-[18.15px] top-[13px] size-[14.35px]"
-            >
-              <img alt="" className="absolute inset-0 block size-full" src={asset("close1")} />
-              <img alt="" className="absolute inset-0 block size-full" src={asset("close2")} />
-            </button>
-            <p className="mt-[8px] text-center text-[14.351px] text-[#222]">{theaterLabel}</p>
-            <p className="mt-[2px] text-center text-[14.351px] text-[#222]">{showtimeLabel}</p>
-          </div>
+        <div className="relative shrink-0 px-[18.15px] pt-[19px]">
+          <p className="text-center text-[16.883px] font-bold text-[#111]">{movieTitle}</p>
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={onClose}
+            className="absolute right-[18.15px] top-[13px] size-[14.35px]"
+          >
+            <img alt="" className="absolute inset-0 block size-full" src={asset("close1")} />
+            <img alt="" className="absolute inset-0 block size-full" src={asset("close2")} />
+          </button>
+          <p className="mt-[8px] text-center text-[14.351px] text-[#222]">{theaterLabel}</p>
+          <p className="mt-[2px] text-center text-[14.351px] text-[#222]">{showtimeLabel}</p>
+        </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-[18.15px] mt-[12px] rounded-[6.753px] border-[0.844px] border-solid border-[#dcdce0] px-[18px] pb-[10px] pt-[14px]">
             <SeatMiniMap
               remainingSeats={remainingSeats}
