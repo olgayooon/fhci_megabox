@@ -23,6 +23,14 @@
  *     분기). 이미 배포된 .../exec URL은 그대로 쓰면 되고, Code.gs 내용만
  *     바꿔 저장하면 적용된다.
  *
+ * 완료자 플래그(2026-12):
+ *   - Participants 탭 헤더(1행) E열에 "completed_at"이라고 한 칸 추가해
+ *     두면, 마무리 설문까지 끝내고 session_complete가 찍히는 순간 그 행의
+ *     E열에 완료 시각이 자동으로 들어간다(아래 doPost의 "mark_complete"
+ *     분기). 참가자 행 자체는 첫 화면에 들어오기만 해도 바로 생기므로,
+ *     이 열이 비어 있으면 중간 이탈, 채워져 있으면 끝까지 완료한
+ *     참가자로 구분할 수 있다.
+ *
  * 그 뒤로는 /api/participant, /api/log 라우트가 이 웹앱 URL에 POST만 보내면
  * 된다 — JSON 키, 서비스 계정, GCP 프로젝트, 결제 계정 전부 필요 없다.
  *
@@ -256,6 +264,31 @@ function doPost(e) {
       return respond({ error: "participant_not_found" });
     } finally {
       lock2.releaseLock();
+    }
+  }
+
+  // 완료자 플래그(2026-12): 마무리 설문까지 전부 끝내고 session_complete가
+  // 찍히는 순간 호출된다. Participants 탭에서 참가자 번호로 그 행을 찾아
+  // "completed_at" 열(E열)에 완료 시각을 적어 넣는다 — 참가자 행은
+  // 첫 화면에 들어오기만 해도 바로 생기므로, 이 열이 비어 있으면 "이탈",
+  // 채워져 있으면 "끝까지 완료"로 구분할 수 있다. E열(헤더
+  // "completed_at")은 시트에 미리 추가해 둬야 한다.
+  if (body.type === "mark_complete") {
+    var lock3 = LockService.getScriptLock();
+    lock3.waitLock(30000);
+    try {
+      var participants2 = ss.getSheetByName("Participants");
+      if (!participants2) return respond({ error: "unknown_sheet" });
+      var lastRow2 = participants2.getLastRow();
+      for (var r3 = 2; r3 <= lastRow2; r3++) {
+        if (participants2.getRange(r3, 1).getValue() === body.participantNo) {
+          participants2.getRange(r3, 5).setValue(new Date().toISOString());
+          return respond({ ok: true });
+        }
+      }
+      return respond({ error: "participant_not_found" });
+    } finally {
+      lock3.releaseLock();
     }
   }
 

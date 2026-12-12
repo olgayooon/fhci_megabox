@@ -387,6 +387,14 @@ export default function SessionPage() {
           onSubmit={(answers) => {
             logEvent(ctx, "final_survey_done", 0, { answers });
             logEvent(ctx, "session_complete", 0);
+            // 완료자 플래그: Participants 탭의 해당 행(completed_at 열)에도
+            // 바로 표시해 둬서, Events를 뒤지지 않아도 누가 끝까지
+            // 완료했는지 한눈에 보이게 한다.
+            fetch("/api/participant-complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ participantNo: identity.participantNo }),
+            }).catch(() => {});
             setPhase("complete");
           }}
         />
