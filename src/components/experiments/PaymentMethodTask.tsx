@@ -32,7 +32,7 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
         결제 화면으로 이동하세요.
         <br />
         <br />
-        그다음 간편결제 중 <strong className="text-[#ffc20e]">KB Pay</strong>로
+        그다음 간편결제 중 <strong className="text-[#111]">KB Pay</strong>로
         <br />
         결제를 완료하세요.
       </>

@@ -69,20 +69,24 @@ function PayMark({ provider }: { provider: EasyPayProvider }) {
       </span>
     );
   }
+  // 실제 KB Pay 아이콘(티켓 결제4.PNG)처럼 노란 사각 배지 안에 "KB"/"Pay"
+  // 두 줄이 작게 쌓여 들어간다 — 원(circle) 배지인 네이버페이·카카오페이와
+  // 달리 모서리가 둥근 사각(square) 배지다.
   return (
-    <span className="flex h-[16.883px] shrink-0 items-center justify-center rounded-[3.377px] bg-[#ffc20e] px-[4px] text-[8px] font-bold text-white">
-      KB
+    <span className="flex h-[22px] w-[20px] shrink-0 flex-col items-center justify-center gap-[1px] rounded-[4px] bg-[#ffc20e] leading-none text-[#111]">
+      <span className="text-[7.5px] font-bold">KB</span>
+      <span className="text-[6.5px] font-bold">Pay</span>
     </span>
   );
 }
 
-/** 아이콘(PayMark) + "pay"/"Pay" 텍스트 — 색 띠 없이 평범하게 나란히. */
+/** 아이콘(PayMark) + 워드마크 텍스트 — 색 띠 없이 평범하게 나란히. */
 function PayBrand({ provider, labelClassName }: { provider: EasyPayProvider; labelClassName?: string }) {
   return (
     <span className="inline-flex items-center gap-[8px]">
       <PayMark provider={provider} />
       <span className={`whitespace-nowrap font-bold text-[#111] ${labelClassName ?? "text-[15.195px]"}`}>
-        {provider === "kbpay" ? "Pay" : "pay"}
+        {provider === "kbpay" ? "KB Pay" : "pay"}
       </span>
     </span>
   );
