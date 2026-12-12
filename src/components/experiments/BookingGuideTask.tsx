@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 
 import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
-import TaskPromptButton from "@/components/experiments/TaskPromptButton";
+import TaskPromptButton, { TASK_PROMPT_SUBTITLE } from "@/components/experiments/TaskPromptButton";
 import BookingGuideSheet from "@/components/phone/BookingGuideSheet";
 import PersonSelectSheet from "@/components/phone/PersonSelectSheet";
 import SeatSelectScreen, { type Counts } from "@/components/screens/SeatSelectScreen";
@@ -29,14 +29,27 @@ const THEATER_LABEL = "광명AK플라자 컴포트 6관(Laser)";
 // CENTER_ROWS/COLS 참고.
 const TASK_PROMPT = (
   <>
-    <strong>12/16(수) 광명AK플라자</strong>에서 어벤져스: 둠스데이를 보려고 합니다.
+    <strong>12/16(수) 광명AK플라자</strong>에서
+    <br />
+    어벤져스: 둠스데이를
+    <br />
+    보려고 합니다.
     <br />
     <br />
-    회차마다 빈 좌석이 다릅니다.{" "}
-    <strong className="text-[#6519dc]">오른쪽 벽에 붙어있는 세로 중간쯤 좌석</strong>에 나란히 빈 두 자리가 있는 회차를
+    회차마다 빈 좌석이 다릅니다.
+    <br />
+    <strong className="text-[#6519dc]">오른쪽 벽에 붙어있는</strong>
+    <br />
+    <strong className="text-[#6519dc]">세로 중간쯤 좌석</strong>에
+    <br />
+    나란히 빈 두 자리가 있는 회차를
+    <br />
     찾아주세요.
     <br />
-    <br />그 두 자리(<strong>2명</strong>)를 선택하고 결제 화면까지 진행하세요.
+    <br />
+    그 두 자리(<strong>2명</strong>)를
+    <br />
+    선택하고 결제 화면까지 진행하세요.
   </>
 );
 const WRONG_SEATS_MSG = "선택한 자리가 조건과 맞지 않습니다. 오른쪽 벽쪽 세로 중간 자리에서 나란히 빈 두 자리를 다시 선택해 주세요.";
@@ -48,9 +61,10 @@ const WRONG_ROUND_MSG = "이 회차에는 조건에 맞는 좌석이 없습니�
  * SeatSelectScreen을 그대로 재사용한다(헤더, 포스터, 좌석 지오메트리,
  * 출입구 아이콘, 미니맵 등 지금까지의 모든 비주얼 수정이 자동으로 함께
  * 반영됨) — bookedSeatOverride로 이 실험이 요구하는 "가운데 구역이 비어
- * 있는 회차"만 정확히 재현한다. 두 variant 모두 예매안내 바텀시트를
- * 좌석선택 화면 위에 띄운다(실제 앱처럼): A는 좌석판이 뜨는 즉시(진입), B는
- * 결제하기 성공 직후(이탈) — 그 등장 시점 하나만 다르다.
+ * 있는 회차"만 정확히 재현한다. 두 variant는 예매안내 바텀시트가 뜨는
+ * 시점만 다르다: A(진입형)는 회차를 고른 직후, 인원선택 바텀시트가 뜨기도
+ * 전에 바로 뜨고, B(이탈형)는 좌석을 고르고 결제하기를 눌러 성공한
+ * 직후에 뜬다.
  */
 export default function BookingGuideTask({
   variant,
@@ -117,7 +131,19 @@ export default function BookingGuideTask({
   const [guideStage, setGuideStage] = useState<GuideStage>(null);
 
   const taskStartRef = useRef(0);
-  const elapsed = () => Math.round(performance.now() - taskStartRef.current);
+  // 과제 다시보기 팝업을 보는 동안은 시간 측정에서 빼기 위한 누적값.
+  const pausedStartRef = useRef<number | null>(null);
+  const totalPausedRef = useRef(0);
+  const elapsed = () => Math.round(performance.now() - taskStartRef.current - totalPausedRef.current);
+  const pauseTimer = () => {
+    pausedStartRef.current = performance.now();
+  };
+  const resumeTimer = () => {
+    if (pausedStartRef.current !== null) {
+      totalPausedRef.current += performance.now() - pausedStartRef.current;
+      pausedStartRef.current = null;
+    }
+  };
   const blockedClick = (elementId: string) => {
     logEvent(ctx, "blocked_click", step === "list" || step === "seats" ? elapsed() : 0, { element_id: elementId });
     setBlocked(true);
@@ -132,16 +158,18 @@ export default function BookingGuideTask({
   const openShowtime = (i: number) => {
     setRoundIndex(i);
     logEvent(ctx, "showtime_open", elapsed(), { round: i });
-    setStep("people");
+    if (variant === "A") {
+      // A(진입형): 회차를 고르면 인원선택보다 먼저 예매안내가 뜬다.
+      logEvent(ctx, "guide_open", elapsed(), { stage: "entry" });
+      setGuideStage("entry");
+    } else {
+      setStep("people");
+    }
   };
 
   const enterSeats = (nextCounts: Record<"adult" | "teen" | "senior", number>) => {
     setCounts(nextCounts);
     setStep("seats");
-    if (variant === "A") {
-      logEvent(ctx, "guide_open", elapsed(), { stage: "entry" });
-      setGuideStage("entry");
-    }
   };
 
   const closeGuide = () => {
@@ -150,6 +178,10 @@ export default function BookingGuideTask({
       logEvent(ctx, "submit_correct", elapsed(), { task_time_ms: elapsed() });
       setGuideStage(null);
       setStep("done");
+    } else if (guideStage === "entry") {
+      // 예매안내를 확인했으니 이제 인원선택으로 진행한다.
+      setGuideStage(null);
+      setStep("people");
     } else {
       setGuideStage(null);
     }
@@ -229,7 +261,7 @@ export default function BookingGuideTask({
             onConfirm={(seatIds) => submitPayment(seatIds)}
           />
         </PhoneFrame>
-        <TaskPromptButton prompt={TASK_PROMPT} />
+        <TaskPromptButton prompt={TASK_PROMPT} onOpen={pauseTimer} onClose={resumeTimer} />
       </>
     );
   }
@@ -249,6 +281,7 @@ export default function BookingGuideTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
+              <p className="mt-[8px] text-[11px] leading-[16px] text-[#999]">{TASK_PROMPT_SUBTITLE}</p>
               <p className="mt-[14px] text-[13.5px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
               <button
                 type="button"
@@ -259,6 +292,10 @@ export default function BookingGuideTask({
               </button>
             </div>
           </div>
+        ) : guideStage === "entry" ? (
+          // A(진입형): 회차를 고른 직후, 인원선택 바텀시트가 뜨기 전에
+          // 예매안내를 먼저 보여준다.
+          <BookingGuideSheet theaterName="광명AK플라자" onConfirm={closeGuide} />
         ) : step === "people" && round ? (
           <PersonSelectSheet
             movieTitle="어벤져스: 둠스데이"
@@ -267,6 +304,7 @@ export default function BookingGuideTask({
             remainingSeats={round.remaining}
             totalSeats={round.total}
             hall="small"
+            bookedSeatOverride={bookedSeatsFor(dataset, roundIndex as number)}
             onClose={() => {
               setStep("list");
               setRoundIndex(null);
@@ -287,7 +325,7 @@ export default function BookingGuideTask({
           if (i >= 0) openShowtime(i);
         }}
         onClose={() => blockedClick("close")}
-        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" />}
+        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" onOpen={pauseTimer} onClose={resumeTimer} />}
         onSpecialBlocked={() => blockedClick("special_segment")}
       />
     </PhoneFrame>

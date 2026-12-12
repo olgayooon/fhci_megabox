@@ -310,16 +310,16 @@ export default function MovieSelectScreen({
   return (
     <div className="relative min-h-full w-[390px] bg-white pb-[24px]" data-node-id="9:2" data-name="Screen 2 - 영화별 예매">
       {/* Header */}
-      <div className="relative h-[102.987px] w-[390px] bg-[#6519dc]" data-node-id="9:3" data-name="Header">
+      <div className="relative h-[55.987px] w-[390px] bg-[#6519dc]" data-node-id="9:3" data-name="Header">
         <StatusBar time="11:27" dark />
-        <p className="absolute left-[18.15px] top-[65.21px] whitespace-nowrap text-[16.039px] font-bold text-[#d6bff6]">
+        <p className="absolute left-[18.15px] top-[18.21px] whitespace-nowrap text-[16.039px] font-bold text-[#d6bff6]">
           극장별 예매
         </p>
-        <p className="absolute left-[116.49px] top-[65.21px] whitespace-nowrap text-[16.039px] font-bold text-white">
+        <p className="absolute left-[116.49px] top-[18.21px] whitespace-nowrap text-[16.039px] font-bold text-white">
           영화별 예매
         </p>
         {closeButton ?? (
-          <button type="button" onClick={onClose} aria-label="닫기" className="absolute left-[352px] top-[66.7px] size-[16.04px]">
+          <button type="button" onClick={onClose} aria-label="닫기" className="absolute left-[352px] top-[19.7px] size-[16.04px]">
             <img alt="" className="absolute inset-0 block size-full" src={asset("menu1")} />
             <img alt="" className="absolute inset-0 block size-full" src={asset("menu2")} />
           </button>

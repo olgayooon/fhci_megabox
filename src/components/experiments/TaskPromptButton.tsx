@@ -21,14 +21,31 @@ import { useState, type ReactNode } from "react";
  * 두 헤더용 variant 모두 헤더 배경(보라색)과 겹치므로 꽉 찬 보라색 버튼
  * 대신 테두리만 있는 작은 스타일을 쓰고, 그림자는 넣지 않는다.
  */
+/** 모든 "과제 안내" 다이얼로그(최초 시작 팝업 + 이 버튼의 다시보기 팝업)가 공유하는 안내 문구. */
+export const TASK_PROMPT_SUBTITLE =
+  "과제를 꼼꼼히 확인해주세요. 또한 우측 상단의 과제 다시보기 버튼을 눌러 과제를 다시 확인할 수 있으니 참고해주세요.";
+
 export default function TaskPromptButton({
   prompt,
   variant = "floating",
+  onOpen,
+  onClose,
 }: {
   prompt: ReactNode;
   variant?: "floating" | "headerInline" | "headerFlex";
+  /** 다이얼로그가 열리고 닫힐 때 호출 — 과제 확인 중에는 시간 측정을 멈추도록 실험 쪽에서 쓴다. */
+  onOpen?: () => void;
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const openDialog = () => {
+    setOpen(true);
+    onOpen?.();
+  };
+  const closeDialog = () => {
+    setOpen(false);
+    onClose?.();
+  };
 
   const headerButtonClassName =
     "flex h-[24px] items-center rounded-full border border-white/70 px-[10px] text-[11px] font-bold whitespace-nowrap text-white";
@@ -36,21 +53,21 @@ export default function TaskPromptButton({
   return (
     <>
       {variant === "floating" ? (
-        <div className="pointer-events-none fixed inset-x-0 top-[115px] z-20 mx-auto flex w-full max-w-[390px] justify-end px-[16px]">
+        <div className="pointer-events-none fixed inset-x-0 top-[68px] z-20 mx-auto flex w-full max-w-[390px] justify-end px-[16px]">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={openDialog}
             className="pointer-events-auto flex h-[36px] items-center gap-[6px] rounded-full bg-[#6519dc] px-[14px] text-[12.5px] font-bold text-white shadow-[0px_2px_8px_0px_rgba(0,0,0,0.25)]"
           >
             과제 다시보기
           </button>
         </div>
       ) : variant === "headerInline" ? (
-        <button type="button" onClick={() => setOpen(true)} className={`absolute right-[18.15px] top-[61px] ${headerButtonClassName}`}>
+        <button type="button" onClick={openDialog} className={`absolute right-[18.15px] top-[14px] ${headerButtonClassName}`}>
           과제 다시보기
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className={headerButtonClassName}>
+        <button type="button" onClick={openDialog} className={headerButtonClassName}>
           과제 다시보기
         </button>
       )}
@@ -61,14 +78,15 @@ export default function TaskPromptButton({
             type="button"
             aria-label="닫기"
             className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60"
-            onClick={() => setOpen(false)}
+            onClick={closeDialog}
           />
           <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
             <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
+            <p className="mt-[8px] text-[11px] leading-[16px] text-[#999]">{TASK_PROMPT_SUBTITLE}</p>
             <p className="mt-[14px] text-[13.5px] leading-[21px] text-[#333]">{prompt}</p>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={closeDialog}
               className="mt-[22px] flex h-[49px] w-full items-center justify-center rounded-full bg-[#6519dc] text-[16.039px] font-bold text-white"
             >
               확인

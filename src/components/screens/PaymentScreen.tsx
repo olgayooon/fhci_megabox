@@ -175,13 +175,13 @@ function EasyPayConfirmScreen({
   return (
     <div className="relative min-h-dvh w-[390px] bg-[#f4f5f7] pb-[calc(210px+var(--safe-b))]" data-name="Screen 4-3 - 간편결제 결제">
       {/* 티켓 결제6.PNG 기준 헤더는 흰색이 아니라 옅은 회색 띠다. */}
-      <div className="relative h-[102.987px] w-[390px] bg-[#f4f5f7]">
+      <div className="relative h-[55.987px] w-[390px] bg-[#f4f5f7]">
         <StatusBar time="11:29" />
         <button
           type="button"
           onClick={onBack}
           aria-label="뒤로가기"
-          className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]"
+          className="absolute left-[18.15px] top-[17.58px] h-[20.26px] w-[19.84px]"
         >
           <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
             <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -330,11 +330,10 @@ export default function PaymentScreen({
   // 상태("간편결제 수단을 선택해주세요!")로 시작한다.
   const [easyPayProvider, setEasyPayProviderState] = useState<EasyPayProvider | null>(null);
   const [showEasyPaySheet, setShowEasyPaySheet] = useState(false);
-  // 약관 동의 토글도 둘 다 체크 안 된 상태로 시작한다 — 전에는
-  // agreeRequired가 true로 시작해서 아무것도 안 해도 결제 가능 상태였다.
+  // 약관 동의 토글 둘 다 체크해야만 결제하기 버튼이 활성화된다 — 아래
+  // canPay 참고. 체크 안 된 상태로 시작한다.
   const [agreeRequired, setAgreeRequired] = useState(false);
   const [agreeRefundPolicy, setAgreeRefundPolicy] = useState(false);
-  const [showTermsAlert, setShowTermsAlert] = useState(false);
   const [step, setStep] = useState<"form" | "provider">("form");
 
   const setMethod = (next: PaymentMethodId) => {
@@ -347,13 +346,17 @@ export default function PaymentScreen({
   };
 
   const price = seatCount * PRICE_PER_SEAT;
-  // 결제수단(간편결제라면 제공사까지)을 고르면 결제하기가 활성화된다 —
-  // 약관 동의는 버튼을 누른 뒤 팝업에서 처리하므로 여기서는 요구하지 않는다.
-  const canPay = method !== null && (method !== "easy" || easyPayProvider !== null);
-  // 이미 두 약관에 모두 동의해둔 상태라면 팝업을 다시 띄우지 않고 그대로 진행한다.
+  // 결제수단(간편결제라면 제공사까지)을 고르고, 약관 두 항목(결제대행
+  // 서비스 약관/취소·환불 정책) 모두에 직접 동의 체크해야만 결제하기가
+  // 활성화된다 — 전엔 버튼을 누르면 팝업에서 동의 처리를 했지만, 이제는
+  // 버튼 자체가 그 전까지 비활성(회색) 상태로 있는다.
+  const canPay = method !== null && (method !== "easy" || easyPayProvider !== null) && agreeRequired && agreeRefundPolicy;
   const completeCheckout = () => {
-    setAgreeRequired(true);
-    setAgreeRefundPolicy(true);
+    if (!method) return;
+    if (method === "easy" && !easyPayProvider) return;
+    // exp4처럼 간편결제 제공사 정답 여부를 여기서 검증하는 호출부가 있으면
+    // 그 결과를 따르고, 없으면(메인 플로우) 그냥 통과시킨다.
+    if (!(onTermsAgree?.(method, easyPayProvider ?? "npay") ?? true)) return;
     if (method === "easy") {
       setStep("provider");
     } else {
@@ -381,14 +384,14 @@ export default function PaymentScreen({
   return (
     <div className="relative flex min-h-full w-[390px] flex-col bg-white" data-node-id="11:2" data-name="Screen 4 - 결제">
       {/* Header */}
-      <div className="relative h-[102.987px] w-[390px] shrink-0 bg-white">
+      <div className="relative h-[55.987px] w-[390px] shrink-0 bg-white">
         <StatusBar time="11:29" />
-        <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]">
+        <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[17.58px] h-[20.26px] w-[19.84px]">
           <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
             <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[16.883px] text-[#111]">
+        <p className="absolute left-1/2 top-[17.71px] -translate-x-1/2 whitespace-nowrap text-[16.883px] text-[#111]">
           결제하기
         </p>
       </div>
@@ -696,66 +699,13 @@ export default function PaymentScreen({
       <button
         type="button"
         disabled={!canPay}
-        onClick={() => {
-          // 두 약관에 이미 동의해둔 상태면 팝업 없이 바로 진행한다.
-          if (agreeRequired && agreeRefundPolicy) {
-            completeCheckout();
-          } else {
-            setShowTermsAlert(true);
-          }
-        }}
+        onClick={completeCheckout}
         className={`fixed inset-x-0 bottom-0 z-30 mx-auto flex min-h-[55.292px] w-full max-w-[390px] items-center justify-center pb-[var(--safe-b)] text-[16.883px] text-white ${
           canPay ? "bg-[#6a10d9]" : "bg-[#cdcdd2]"
         }`}
       >
         {price.toLocaleString("ko-KR")}원 결제하기
       </button>
-
-      {/* 약관 동의 팝업 (Figma node 11:298/11:437) — confirming here either
-          finishes checkout directly, or for 간편결제 moves to the provider's
-          confirmation screen (node 11:445) before finishing. */}
-      {showTermsAlert ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" data-name="약관 동의 팝업">
-          <button
-            type="button"
-            aria-label="닫기"
-            className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/20"
-            onClick={() => setShowTermsAlert(false)}
-          />
-          <div className="relative mx-[35.45px] w-[319.091px] rounded-[24px] bg-[#f2f2f2] px-[20px] py-[24px] text-center shadow-[0px_1px_4px_0px_rgba(0,0,0,0.14)]">
-            <p className="whitespace-nowrap text-[16.039px] leading-[22.37px] text-[#111]">
-              결제대행 서비스 약관에 동의
-              <br />
-              하시겠습니까?
-            </p>
-            <div className="mt-[20px] flex justify-center gap-[12px]">
-              <button
-                type="button"
-                onClick={() => setShowTermsAlert(false)}
-                className="flex h-[47.273px] w-[139.708px] items-center justify-center rounded-full bg-[#d3d3d6] text-[16.039px] font-medium text-[#111]"
-              >
-                동의안함
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTermsAlert(false);
-                  // canPay(결제수단 선택됨, 간편결제면 제공사까지 선택됨)를
-                  // 통과해야만 여기 도달하므로 method/easyPayProvider는
-                  // 항상 값이 있지만, 타입은 그대로 지켜본다.
-                  if (!method) return;
-                  if (method === "easy" && !easyPayProvider) return;
-                  if (!(onTermsAgree?.(method, easyPayProvider ?? "npay") ?? true)) return;
-                  completeCheckout();
-                }}
-                className="flex h-[47.273px] w-[139.708px] items-center justify-center rounded-full bg-[#d3d3d6] text-[16.039px] font-medium text-[#111]"
-              >
-                동의
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {/* 간편결제 선택 바텀시트 (public/assets/screenshot/티켓 결제4.PNG) */}
       {showEasyPaySheet ? (

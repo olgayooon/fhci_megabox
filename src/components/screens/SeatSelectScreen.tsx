@@ -733,14 +733,14 @@ export default function SeatSelectScreen({
   return (
     <div className="relative flex h-dvh w-full flex-col bg-[#1b1b1b]" data-node-id="12:534" data-name="Screen 3 - 좌석선택">
       {/* Header */}
-      <div className="relative h-[102.987px] w-[390px] shrink-0 bg-white">
+      <div className="relative h-[55.987px] w-[390px] shrink-0 bg-white">
         <StatusBar time="11:28" />
-        <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[64.58px] h-[20.26px] w-[19.84px]">
+        <button type="button" onClick={onBack} aria-label="뒤로가기" className="absolute left-[18.15px] top-[17.58px] h-[20.26px] w-[19.84px]">
           <svg viewBox="0 0 20 20" fill="none" className="h-full w-full">
             <path d="M12.5 3.5 5 10l7.5 6.5" stroke="#111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <p className="absolute left-1/2 top-[64.71px] -translate-x-1/2 whitespace-nowrap text-[14.351px] text-[#111]">
+        <p className="absolute left-1/2 top-[17.71px] -translate-x-1/2 whitespace-nowrap text-[14.351px] text-[#111]">
           {showtimeLabel}
         </p>
       </div>

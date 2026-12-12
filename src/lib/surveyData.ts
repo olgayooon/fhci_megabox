@@ -18,7 +18,8 @@ export type Likert7Question = {
 };
 export type YesNoQuestion = { id: string; type: "yesno"; text: string; tag?: string; showIf?: ShowIf };
 export type ChoiceQuestion = { id: string; type: "choice"; text: string; options: string[]; tag?: string; showIf?: ShowIf };
-export type TextQuestion = { id: string; type: "text"; text: string; tag?: string; showIf?: ShowIf };
+/** required가 true인 주관식만 답을 채워야 다음으로 넘어간다 — 그 외 주관식(소감 등)은 전부 선택 응답. */
+export type TextQuestion = { id: string; type: "text"; text: string; required?: boolean; tag?: string; showIf?: ShowIf };
 /** "어느 화면이 더 편했나요?" 류 — 참가자에게는 "화면 1"/"화면 2"만 보여준다. */
 export type PreferenceQuestion = {
   id: string;
@@ -54,6 +55,7 @@ export type Answer = string | number;
 // 7.2 참가자 정보 (시작 페이지에서 한 번만)
 // ---------------------------------------------------------------------------
 export const INTAKE_QUESTIONS: SurveyQuestion[] = [
+  { id: "contact", type: "text", text: "참여자 식별을 위해 이메일 또는 전화번호를 입력해 주세요.", required: true },
   { id: "booking_frequency", type: "choice", text: "모바일로 영화 예매를 얼마나 자주 하나요?", options: ["거의 안 함", "분기 1회", "월 1회", "월 2회 이상"] },
   { id: "megabox_experience", type: "yesno", text: "메가박스 앱이나 모바일웹으로 예매해 본 적이 있나요?" },
   {

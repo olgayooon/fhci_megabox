@@ -38,11 +38,13 @@ function SeatMiniMap({
   totalSeats,
   seedKey,
   hall = "small",
+  bookedSeatOverride,
 }: {
   remainingSeats: number;
   totalSeats: number;
   seedKey: string;
   hall?: HallSize;
+  bookedSeatOverride?: Set<string>;
 }) {
   const { seats, disabled, width, height } = HALLS[hall];
   const scale = MINIMAP_TARGET_WIDTH / width;
@@ -50,7 +52,12 @@ function SeatMiniMap({
   const minimapHeight = height * scale;
   const dotSize = Math.max(1.5, SEAT_PITCH * scale * 0.62);
   const bookableSeats = seats.filter((s) => !disabled.has(s.id));
-  const bookedSet = bookedSeatIds(bookableSeats, remainingSeats, totalSeats, seedKey);
+  // 이 showtime의 실제 좌석 점유가 정해져 있을 때(bookedSeatOverride, 예:
+  // 실험 2의 회차별 고정 배치), 미니맵도 그 값을 그대로 써야 한다 —
+  // 그렇지 않으면 미니맵은 여기서만 쓰는 임의의 점유율 추정치를 보여주고,
+  // 그 직후 열리는 실제 좌석선택 화면은 다른(override) 좌석이 막혀 있어
+  // 서로 어긋나 보인다.
+  const bookedSet = bookedSeatOverride ?? bookedSeatIds(bookableSeats, remainingSeats, totalSeats, seedKey);
 
   return (
     <div className="relative mx-auto" style={{ width: minimapWidth, height: minimapHeight }}>
@@ -121,6 +128,7 @@ export default function PersonSelectSheet({
   remainingSeats = 261,
   totalSeats = 297,
   hall = "small",
+  bookedSeatOverride,
   onClose,
   onConfirm,
 }: {
@@ -130,6 +138,7 @@ export default function PersonSelectSheet({
   remainingSeats?: number;
   totalSeats?: number;
   hall?: HallSize;
+  bookedSeatOverride?: Set<string>;
   onClose?: () => void;
   onConfirm?: (counts: Record<Counter, number>) => void;
 }) {
@@ -175,7 +184,13 @@ export default function PersonSelectSheet({
           </div>
 
           <div className="mx-[18.15px] mt-[12px] rounded-[6.753px] border-[0.844px] border-solid border-[#dcdce0] px-[18px] pb-[10px] pt-[14px]">
-            <SeatMiniMap remainingSeats={remainingSeats} totalSeats={totalSeats} seedKey={`${theaterLabel}|${showtimeLabel}`} hall={hall} />
+            <SeatMiniMap
+              remainingSeats={remainingSeats}
+              totalSeats={totalSeats}
+              seedKey={`${theaterLabel}|${showtimeLabel}`}
+              hall={hall}
+              bookedSeatOverride={bookedSeatOverride}
+            />
             <p className="mt-[8px] text-center text-[13.084px] text-[#999]">
               <span className="text-[#111]">{remainingSeats}</span>/{totalSeats}
             </p>

@@ -9,7 +9,7 @@ type Section = { label: string; questions: SurveyQuestion[] };
 const LIKERT_VALUES = [1, 2, 3, 4, 5, 6, 7];
 
 function isAnswered(q: SurveyQuestion, value: unknown): boolean {
-  if (q.type === "text") return true; // 주관식은 선택 응답
+  if (q.type === "text") return q.required ? typeof value === "string" && value.trim().length > 0 : true; // required가 아니면 선택 응답
   if (q.type === "likertWithReason") return typeof value === "object" && value !== null && "score" in (value as object);
   return value !== undefined && value !== "";
 }
@@ -25,7 +25,6 @@ function QuestionBlock({
 }) {
   return (
     <div className="border-b border-[#eee] py-[16px]">
-      {question.tag ? <p className="mb-[4px] text-[11px] font-bold text-[#8a5cd6]">[{question.tag}]</p> : null}
       <p className="text-[13.5px] leading-[19px] text-[#111]">{question.text}</p>
 
       {question.type === "likert7" ? (
@@ -85,7 +84,15 @@ function QuestionBlock({
         </div>
       ) : null}
 
-      {question.type === "text" ? (
+      {question.type === "text" && question.required ? (
+        <input
+          type="text"
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="이메일 또는 전화번호"
+          className="mt-[12px] h-[44px] w-full rounded-[8px] border border-[#dcdce0] px-[12px] text-[13px] text-[#111] outline-none focus:border-[#6519dc]"
+        />
+      ) : question.type === "text" ? (
         <textarea
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}

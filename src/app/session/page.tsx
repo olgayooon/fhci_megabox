@@ -182,9 +182,18 @@ export default function SessionPage() {
         <div className="flex h-dvh w-full flex-col items-center justify-center gap-[18px] bg-white px-[28px] text-center">
           <p className="text-[16.039px] font-bold text-[#111]">실험 안내 및 동의</p>
           <p className="text-[13.506px] leading-[21px] text-[#444]">
-            이 실험은 메가박스 모바일 앱의 예매 화면을 재현한 <strong>4개의 과제</strong>로 구성되며,
+            이 실험은 메가박스 모바일 앱의 예매 화면을 재현한
             <br />
-            각 과제는 두 가지 화면(<strong>화면 1, 화면 2</strong>)에서 한 번씩 수행합니다.
+            <strong>4개의 과제</strong>로 구성되며,
+            <br />
+            각 과제는 두 가지 화면(<strong>화면 1, 화면 2</strong>)에서
+            <br />
+            한 번씩 수행합니다.
+            <br />
+            <br />
+            과제 도중에 나가면
+            <br />
+            <strong className="text-[#f4524d]">처음부터 다시 진행</strong>해야 합니다.
             <br />
             <br />
             입력하신 정보는 <strong className="text-[#6519dc]">연구 목적으로만</strong> 사용됩니다.
@@ -248,7 +257,9 @@ export default function SessionPage() {
           title={exp.title}
           body={
             <>
-              같은 과제를 <strong>화면 1, 화면 2</strong>에서 한 번씩 수행합니다.
+              같은 과제를 <strong>화면 1, 화면 2</strong>에서
+              <br />
+              한 번씩 수행합니다.
               <br />
               각 화면이 끝나면 짧은 설문이 이어집니다.
             </>

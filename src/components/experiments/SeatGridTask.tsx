@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 
 import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
-import TaskPromptButton from "@/components/experiments/TaskPromptButton";
+import TaskPromptButton, { TASK_PROMPT_SUBTITLE } from "@/components/experiments/TaskPromptButton";
 import SeatSelectScreen from "@/components/screens/SeatSelectScreen";
 import { SMALL_HALL_SEATS, BIG_HALL_SEATS, SMALL_HALL_DISABLED, BIG_HALL_DISABLED } from "@/lib/seatLayout";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
@@ -120,7 +120,19 @@ export default function SeatGridTask({
 
   const taskStartRef = useRef(0);
   const firstSeatLoggedRef = useRef(false);
-  const elapsed = () => Math.round(performance.now() - taskStartRef.current);
+  // 과제 다시보기 팝업을 보는 동안은 시간 측정에서 빼기 위한 누적값.
+  const pausedStartRef = useRef<number | null>(null);
+  const totalPausedRef = useRef(0);
+  const elapsed = () => Math.round(performance.now() - taskStartRef.current - totalPausedRef.current);
+  const pauseTimer = () => {
+    pausedStartRef.current = performance.now();
+  };
+  const resumeTimer = () => {
+    if (pausedStartRef.current !== null) {
+      totalPausedRef.current += performance.now() - pausedStartRef.current;
+      pausedStartRef.current = null;
+    }
+  };
 
   const startTask = () => {
     taskStartRef.current = performance.now();
@@ -179,6 +191,7 @@ export default function SeatGridTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
+              <p className="mt-[8px] text-[11px] leading-[16px] text-[#999]">{TASK_PROMPT_SUBTITLE}</p>
               <p className="mt-[14px] text-[14.351px] leading-[21px] text-[#333]">{taskConfig.prompt}</p>
               <button
                 type="button"
@@ -206,7 +219,7 @@ export default function SeatGridTask({
         onSeatToggle={step === "active" ? handleSeatToggle : undefined}
         onConfirm={(seatIds) => submit(seatIds)}
       />
-      {step === "active" ? <TaskPromptButton prompt={taskConfig.prompt} /> : null}
+      {step === "active" ? <TaskPromptButton prompt={taskConfig.prompt} onOpen={pauseTimer} onClose={resumeTimer} /> : null}
     </PhoneFrame>
   );
 }

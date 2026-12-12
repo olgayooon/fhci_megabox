@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import PhoneFrame from "@/components/phone/PhoneFrame";
 import BlockedPopup from "@/components/experiments/BlockedPopup";
-import TaskPromptButton from "@/components/experiments/TaskPromptButton";
+import TaskPromptButton, { TASK_PROMPT_SUBTITLE } from "@/components/experiments/TaskPromptButton";
 import MovieSelectScreen, { type Theater, type Auditorium, type Showtime } from "@/components/screens/MovieSelectScreen";
 import { logEvent, type ExperimentContext } from "@/lib/experimentLog";
 import { isEvening, type Dataset } from "@/lib/experiment1Data";
@@ -23,10 +23,18 @@ const ANSWER_THRESHOLD = 25;
 
 const TASK_PROMPT = (
   <>
-    어벤져스: 둠스데이를 <strong>12/16(수) 저녁(17~22시)</strong>에 보려고 합니다.
+    어벤져스: 둠스데이를
+    <br />
+    <strong>12/16(수) 저녁(17~22시)</strong>에
+    <br />
+    보려고 합니다.
     <br />
     <br />
-    선호 극장 5곳 중 <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를 찾아 선택하세요.
+    선호 극장 5곳 중
+    <br />
+    <strong className="text-[#6519dc]">잔여 좌석이 {ANSWER_THRESHOLD}석 이상</strong>인 회차를
+    <br />
+    찾아 선택하세요.
     <br />
     <br />
     없으면 <strong>12/17(목)</strong>에서 찾아주세요.
@@ -72,7 +80,19 @@ export default function TheaterToggleTask({
   const [blocked, setBlocked] = useState(false);
 
   const taskStartRef = useRef(0);
-  const elapsed = () => Math.round(performance.now() - taskStartRef.current);
+  // 과제 다시보기 팝업을 보는 동안은 시간 측정에서 빼기 위한 누적값.
+  const pausedStartRef = useRef<number | null>(null);
+  const totalPausedRef = useRef(0);
+  const elapsed = () => Math.round(performance.now() - taskStartRef.current - totalPausedRef.current);
+  const pauseTimer = () => {
+    pausedStartRef.current = performance.now();
+  };
+  const resumeTimer = () => {
+    if (pausedStartRef.current !== null) {
+      totalPausedRef.current += performance.now() - pausedStartRef.current;
+      pausedStartRef.current = null;
+    }
+  };
 
   const blockedClick = (elementId: string) => {
     logEvent(ctx, "blocked_click", step === "active" ? elapsed() : 0, { element_id: elementId });
@@ -128,6 +148,7 @@ export default function TheaterToggleTask({
             <div className="fixed inset-0 mx-auto w-full max-w-[390px] bg-black/60" />
             <div className="relative mx-[28px] w-[334px] rounded-[20px] bg-white px-[24px] py-[28px] text-center">
               <p className="text-[16.039px] font-bold text-[#111]">과제 안내</p>
+              <p className="mt-[8px] text-[11px] leading-[16px] text-[#999]">{TASK_PROMPT_SUBTITLE}</p>
               <p className="mt-[14px] text-[13.5px] leading-[21px] text-[#333]">{TASK_PROMPT}</p>
               <button
                 type="button"
@@ -149,7 +170,7 @@ export default function TheaterToggleTask({
         onDateChange={handleDateChange}
         onSelectShowtime={handleSelectShowtime}
         onClose={() => blockedClick("close")}
-        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" />}
+        closeButton={<TaskPromptButton prompt={TASK_PROMPT} variant="headerInline" onOpen={pauseTimer} onClose={resumeTimer} />}
         onSpecialBlocked={() => blockedClick("special_segment")}
       />
     </PhoneFrame>
