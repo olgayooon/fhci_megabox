@@ -19,13 +19,12 @@ type TaskId = "T1";
 // 채워지는 점유 패턴 위에서 F열 5·6번은 중심에서 떨어져 있어 거의 매번
 // 예매가능으로 남음).
 const INSTRUCTED_SEATS = ["F5", "F6"];
-// 지정 수단은 네이버페이로 둔다 — 이미 실제 네이버페이 결제화면(티켓
-// 결제6.PNG)과 픽셀 단위로 맞춘 EasyPayConfirmScreen이 있으므로, 그 화면이
-// 실제로 쓰이도록 한다(PaymentScreen 호출부에서 bypassProviderConfirm을
-// 넘기지 않는다 — 아래 참고).
+// 지정 수단은 KB Pay로 둔다. "결제하기"를 누르면 (네이버페이 확인화면
+// 같은) 제공사별 확인화면으로 넘어가지 않고 그 자리에서 바로 과제를
+// 완료 처리한다 — PaymentScreen에 bypassProviderConfirm을 넘긴다.
 const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }> = {
   T1: {
-    provider: "npay",
+    provider: "kbpay",
     prompt: (
       <>
         좌석 <strong>F5, F6</strong>이 이미 선택되어 있습니다.
@@ -33,7 +32,7 @@ const PAY_TASKS: Record<TaskId, { provider: EasyPayProvider; prompt: ReactNode }
         결제 화면으로 이동하세요.
         <br />
         <br />
-        그다음 간편결제 중 <strong className="text-[#03db5d]">네이버페이</strong>로
+        그다음 간편결제 중 <strong className="text-[#ffc20e]">KB Pay</strong>로
         <br />
         결제를 완료하세요.
       </>
@@ -49,11 +48,10 @@ type Variant = "A" | "B";
  * 그대로 재사용한다 — variant prop 하나만 다르게 넘겨서 결제 화면의
  * A(필드+바텀시트)/B(3개 제공사 타일 바로 표시)를 가른다. Flow: 과제 안내
  * → 좌석선택(지정된 F5, F6을 직접 선택 — 다른 좌석을 고르면 다시 선택하라는
- * 안내가 뜬다) → 결제하기 = 타이머 시작 → 결제 화면(네이버페이 선택) → 약관
- * 2항목 체크 후 최종 결제하기 → 정답이면 실제 네이버페이 결제 확인화면
- * (EasyPayConfirmScreen, 티켓 결제6.PNG와 동일)으로 넘어가 거기서 한 번 더
- * "pay 동의하고 결제하기"를 눌러야 완료된다. 오답이면 그 자리에서 다시
- * 확인하라는 안내만 뜨고 화면은 그대로 머문다.
+ * 안내가 뜬다) → 결제하기 = 타이머 시작 → 결제 화면(KB Pay 선택) → 약관
+ * 2항목 체크 후 최종 결제하기 → 정답이면 그 자리에서 바로 과제 완료
+ * (bypassProviderConfirm: 제공사 확인화면으로 넘어가지 않는다). 오답이면
+ * 그 자리에서 다시 확인하라는 안내만 뜨고 화면은 그대로 머문다.
  */
 export default function PaymentMethodTask({
   variant,
@@ -181,7 +179,6 @@ export default function PaymentMethodTask({
     return (
       <div className="relative flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
         <p className="text-[18px] font-bold text-[#111]">결제가 완료되었습니다</p>
-        <p className="mt-[10px] text-[13.506px] text-[#666]">완료 시간: {(elapsed() / 1000).toFixed(1)}초</p>
         {onExit ? (
           <button
             type="button"
@@ -210,6 +207,7 @@ export default function PaymentMethodTask({
           onEasyPaySheetToggle={handleEasyPaySheetToggle}
           onBack={() => blockedClick("back")}
           onConfirm={() => setStep("done")}
+          bypassProviderConfirm
         />
         <BlockedPopup open={blocked} onClose={() => setBlocked(false)} />
         <TaskPromptButton prompt={taskConfig.prompt} onOpen={pauseTimer} onClose={resumeTimer} />

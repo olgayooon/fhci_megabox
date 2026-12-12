@@ -231,7 +231,6 @@ export default function BookingGuideTask({
     return (
       <div className="relative flex h-dvh w-full flex-col items-center justify-center bg-white px-[28px] text-center">
         <p className="text-[18px] font-bold text-[#111]">결제 화면에 도착했습니다</p>
-        <p className="mt-[10px] text-[13.506px] text-[#666]">완료 시간: {(elapsed() / 1000).toFixed(1)}초</p>
         {onExit ? (
           <button
             type="button"
