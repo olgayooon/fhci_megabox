@@ -195,8 +195,8 @@ export const EXP2_SURVEY: ExperimentSurveySchema = {
       options: ["좌석표를 보기까지 누르는 횟수가 많았다", "같은 팝업이 반복되어 흐름이 끊겼다", "안내가 필요하지 않은 때에 떠서 방해되었다", "기타"],
       showIf: { questionId: "preferred_screen", notEquals: "차이 없음" },
     },
-    { id: "guide_before_seat_appropriate", type: "likert7", text: "예매안내가 좌석표 확인 전에 나오는 것(A)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
-    { id: "guide_before_payment_appropriate", type: "likert7", text: "예매안내가 결제 직전에 나오는 것(B)이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
+    { id: "guide_before_seat_appropriate", type: "likert7", text: "예매안내가 좌석표 확인 전에 나오는 것이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
+    { id: "guide_before_payment_appropriate", type: "likert7", text: "예매안내가 결제 직전에 나오는 것이 적절했다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH },
     {
       id: "most_improvement_needed",
       type: "choice",

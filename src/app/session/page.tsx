@@ -22,7 +22,16 @@ import SeatGridTask from "@/components/experiments/SeatGridTask";
 import PaymentMethodTask from "@/components/experiments/PaymentMethodTask";
 import SurveyScreen from "@/components/experiments/SurveyScreen";
 import { logEvent } from "@/lib/experimentLog";
-import { assignParticipant, clearStoredIdentity, datasetForAttempt, versionsFor, viewportTag, type ExperimentKey } from "@/lib/sessionAssignment";
+import {
+  assignParticipant,
+  clearStoredIdentity,
+  datasetForAttempt,
+  loadProgress,
+  saveProgress,
+  versionsFor,
+  viewportTag,
+  type ExperimentKey,
+} from "@/lib/sessionAssignment";
 import { INTAKE_QUESTIONS, FINAL_SURVEY_QUESTIONS, surveyFor, shuffle, type Answer } from "@/lib/surveyData";
 
 type TaskId = "T1" | "T2" | "T3";
@@ -103,14 +112,29 @@ export default function SessionPage() {
     [surveySchema, identity, expIndex, roundIndex],
   );
 
+  // 새로고침/실수로 뒤로갔다 다시 들어오면 세션이 처음부터 다시 시작되던
+  // 문제(2026-12-14 피드백)를 고치려고, identity를 불러오기 전에 먼저
+  // localStorage에 저장된 진행 지점(phase/expIndex/versionIndex/
+  // roundIndex/device)을 복원한다. `!identity`인 동안은 아래에서 항상
+  // "불러오는 중..." 화면만 보여주므로, 여기서 phase 등을 먼저 바꿔도
+  // 화면이 깜빡이며 처음 화면으로 튀는 일은 없다.
   useEffect(() => {
-    if (phase === "start" && !identity) {
+    if (!identity) {
       let cancelled = false;
-      // 같은 기기로 반복 테스트할 때 캐시된 참가자 번호를 계속 재사용해
-      // Participants 탭에 새 행이 안 생기는 문제를 피하려고, URL에
-      // ?reset=1을 붙이면 캐시를 지우고 서버에 새로 배정을 요청한다.
+      // 같은 기기로 반복 테스트할 때 캐시된 참가자 번호가 계속 재사용되는
+      // 문제를 피하려고, URL에 ?reset=1을 붙이면 참가자 캐시와 진행 지점을
+      // 모두 지우고 서버에 새로 배정을 요청한다.
       if (new URLSearchParams(window.location.search).get("reset") === "1") {
         clearStoredIdentity();
+      } else {
+        const restored = loadProgress();
+        if (restored) {
+          setPhase(restored.phase as Phase);
+          setExpIndex(restored.expIndex);
+          setVersionIndex(restored.versionIndex);
+          setRoundIndex(restored.roundIndex);
+          setDevice(restored.device);
+        }
       }
       assignParticipant().then((assigned) => {
         if (cancelled) return;
@@ -125,7 +149,16 @@ export default function SessionPage() {
         cancelled = true;
       };
     }
-  }, [phase, identity]);
+  }, [identity]);
+
+  // identity가 확정된 뒤부터는 진행 지점이 바뀔 때마다 그대로
+  // localStorage에 저장해 둔다 — 위 복원 효과가 끝나기 전(identity가 아직
+  // null일 때)에는 저장하지 않아야, 막 복원해 둔 값을 기본값으로 덮어쓰지
+  // 않는다.
+  useEffect(() => {
+    if (!identity) return;
+    saveProgress({ phase, expIndex, versionIndex, roundIndex, device });
+  }, [identity, phase, expIndex, versionIndex, roundIndex, device]);
 
   if (!identity) {
     return (
