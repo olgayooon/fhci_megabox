@@ -152,14 +152,14 @@ export const EXP1_SURVEY: ExperimentSurveySchema = {
     {
       id: "toggle_screen_burden",
       type: "likert7",
-      text: "극장을 눌러 열고 닫아야 하는 화면(A)은 원하는 회차를 찾기 번거로웠다.",
+      text: "극장을 눌러 열고 닫아야 하는 화면은 원하는 회차를 찾기 번거로웠다.",
       lowLabel: AGREE_LOW,
       highLabel: AGREE_HIGH,
     },
     {
       id: "five_theaters_too_long",
       type: "likertWithReason",
-      text: "선호극장이 5개일 때 화면이 길어서 원하는 회차를 찾기 어려웠다. (B안 기준)",
+      text: "선호극장이 5개일 때 화면이 길어서 원하는 회차를 찾기 어려웠다.",
       lowLabel: AGREE_LOW,
       highLabel: AGREE_HIGH,
       reasonPrompt: "그렇게 느낀 이유가 있다면 적어 주세요.",
