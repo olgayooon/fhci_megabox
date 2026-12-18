@@ -96,6 +96,8 @@ const EASE_LOW = "매우 어려웠다";
 const EASE_HIGH = "매우 쉬웠다";
 const EFFORT_LOW = "전혀 필요하지 않았다";
 const EFFORT_HIGH = "매우 많이 필요했다";
+const FRUSTRATION_LOW = "전혀 느끼지 않았다";
+const FRUSTRATION_HIGH = "매우 많이 느꼈다";
 const AGREE_LOW = "전혀 그렇지 않다";
 const AGREE_HIGH = "매우 그렇다";
 const PREF_OPTIONS = ["화면 1", "화면 2", "차이 없음"] as const;
@@ -132,7 +134,7 @@ export const EXP1_SURVEY: ExperimentSurveySchema = {
     { id: "ease", type: "likert7", text: "이 과제는 얼마나 쉬웠나요?", lowLabel: EASE_LOW, highLabel: EASE_HIGH, tag: "난이도 체감" },
     { id: "intuitive_search", type: "likert7", text: "원하는 극장·날짜의 회차를 찾는 과정이 직관적이었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "탐색의 직관성" },
     { id: "mental_effort", type: "likert7", text: "과제를 하면서 얼마나 정신적 노력(화면 탐색, 집중)이 필요했나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "인지 부담" },
-    { id: "frustration", type: "likert7", text: "과제를 하면서 답답함이나 피로감을 느꼈나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "좌절감" },
+    { id: "frustration", type: "likert7", text: "과제를 하면서 답답함이나 피로감을 느꼈나요?", lowLabel: FRUSTRATION_LOW, highLabel: FRUSTRATION_HIGH, tag: "좌절감" },
     { id: "repeat_check_burden", type: "likert7", text: "날짜를 바꾼 뒤 다른 극장의 회차를 다시 확인하는 과정이 번거로웠다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "반복 조작 부담, 핵심 문항" },
   ],
   comparison: [
@@ -176,7 +178,7 @@ export const EXP2_SURVEY: ExperimentSurveySchema = {
     { id: "ease", type: "likert7", text: "이 과제는 얼마나 쉬웠나요?", lowLabel: EASE_LOW, highLabel: EASE_HIGH, tag: "난이도 체감" },
     { id: "intuitive_search", type: "likert7", text: "원하는 좌석이 있는 회차를 찾는 과정이 직관적이었다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "탐색의 직관성" },
     { id: "mental_effort", type: "likert7", text: "과제를 하면서 정신적 노력이 얼마나 필요했나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "인지 부담" },
-    { id: "frustration", type: "likert7", text: "과제를 하면서 답답함이나 피로감을 느꼈나요?", lowLabel: EFFORT_LOW, highLabel: EFFORT_HIGH, tag: "좌절감" },
+    { id: "frustration", type: "likert7", text: "과제를 하면서 답답함이나 피로감을 느꼈나요?", lowLabel: FRUSTRATION_LOW, highLabel: FRUSTRATION_HIGH, tag: "좌절감" },
     { id: "unnecessary_steps", type: "likert7", text: "좌석을 확인하는 과정에서 불필요한 단계를 거친다고 느꼈다.", lowLabel: AGREE_LOW, highLabel: AGREE_HIGH, tag: "불필요한 단계 체감, 핵심 문항" },
   ],
   comparison: [
